@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { REASONING_EFFORT_LABEL, REASONING_EFFORTS, validateModelInput } from '@localforge/shared/model-config'
+import { DEFAULT_REASONING_EFFORT, parseReasoningEfforts, validateModelInput } from '@localforge/shared/model-config'
 import type { ModelConfig, ModelConfigInput } from '@localforge/shared/model-config'
 import { useModels } from '../use-models'
 import SvgIcon from './SvgIcon.vue'
@@ -10,7 +10,7 @@ const emit = defineEmits<{ close: [] }>()
 const { models, loadError, add, update, remove, setDefault } = useModels()
 
 type Draft = ModelConfigInput & { id?: string }
-const emptyDraft = (): Draft => ({ name: '', baseUrl: '', modelId: '', apiKey: '', effort: 'off', temperature: 0.2, maxTokens: undefined, timeoutMs: 120_000 })
+const emptyDraft = (): Draft => ({ name: '', baseUrl: '', modelId: '', apiKey: '', effort: DEFAULT_REASONING_EFFORT, temperature: 0.2, maxTokens: undefined, timeoutMs: 120_000 })
 
 const draft = reactive<Draft>(emptyDraft())
 const editingId = ref('')
@@ -20,6 +20,11 @@ const testing = reactive<Record<string, 'pending' | 'ok' | 'fail'>>({})
 const testDetail = reactive<Record<string, string>>({})
 
 const editing = computed(() => !!editingId.value)
+const effortOptions = computed(() => parseReasoningEfforts(draft.effort))
+const defaultEffort = computed({
+  get: () => effortOptions.value[0],
+  set: (value: string) => { draft.effort = [value, ...effortOptions.value.filter((item) => item !== value)].join(',') }
+})
 const draftError = computed(() => (draft.name || draft.baseUrl || draft.modelId ? validateModelInput(draft) : null))
 const canSave = computed(() => !draftError.value && !!draft.name && !!draft.baseUrl && !!draft.modelId && !busy.value)
 const bridgeReady = () => !!window.llmTools
@@ -58,7 +63,7 @@ const payload = (): ModelConfigInput => ({
   baseUrl: draft.baseUrl.trim(),
   modelId: draft.modelId.trim(),
   apiKey: draft.apiKey.trim(),
-  effort: draft.effort,
+  effort: draft.effort.trim() || DEFAULT_REASONING_EFFORT,
   temperature: Number(draft.temperature),
   ...(draft.maxTokens ? { maxTokens: Math.trunc(Number(draft.maxTokens)) } : {}),
   timeoutMs: Math.trunc(Number(draft.timeoutMs)) || 120_000
@@ -117,7 +122,7 @@ const test = async (model: ModelConfig) => {
               <div class="model-row-main">
                 <strong>{{ model.name }}</strong>
                 <code :title="model.baseUrl">{{ model.baseUrl }}</code>
-                <small>{{ model.modelId }} · 思考 {{ REASONING_EFFORT_LABEL[model.effort] }}</small>
+                <small>{{ model.modelId }} · 思考 {{ model.effort === 'off' ? '关闭（off）' : model.effort }}</small>
                 <small v-if="testDetail[model.id]" :class="{ fail: testing[model.id] === 'fail' }">{{ testDetail[model.id] }}</small>
               </div>
               <span class="model-lamp" :class="testing[model.id] || 'idle'" :title="testing[model.id] === 'pending' ? '测试中' : testDetail[model.id] || '未测试'"></span>
@@ -137,8 +142,13 @@ const test = async (model: ModelConfig) => {
           <label>模型标识<input v-model="draft.modelId" placeholder="例如：gpt-4o-mini" spellcheck="false" /><small>请求时作为 model 字段发送。</small></label>
           <label>API Key<input v-model="draft.apiKey" type="password" placeholder="留空表示服务无需鉴权" spellcheck="false" autocomplete="off" /></label>
           <div class="model-grid">
-            <label>思考强度
-              <select v-model="draft.effort"><option v-for="level in REASONING_EFFORTS" :key="level" :value="level">{{ REASONING_EFFORT_LABEL[level] }}</option></select>
+            <label>可选思考强度
+              <input v-model="draft.effort" placeholder="medium,xhigh,low" spellcheck="false" />
+              <small>用逗号分隔；留空使用 medium，off 表示关闭思考。</small>
+            </label>
+            <label>默认思考强度
+              <select v-model="defaultEffort"><option v-for="level in effortOptions" :key="level" :value="level">{{ level }}</option></select>
+              <small>默认等级排在输入框首位。</small>
             </label>
             <label>温度<input v-model.number="draft.temperature" type="number" min="0" max="2" step="0.1" /></label>
             <label>最大 tokens<input v-model.number="draft.maxTokens" type="number" min="1" placeholder="不限" /></label>

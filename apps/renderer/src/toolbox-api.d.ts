@@ -1,5 +1,5 @@
 import type { MetricSnapshot } from '@localforge/shared/metrics'
-import type { LlmChatResult, LlmTestResult, ModelConfig, ModelConfigInput } from '@localforge/shared/model-config'
+import type { LlmChatRequest, LlmChatResult, LlmTestResult, ModelConfig, ModelConfigInput } from '@localforge/shared/model-config'
 
 declare global {
   type CleanupTarget = { id: string; path: string }
@@ -35,8 +35,8 @@ declare global {
     }
     llmTools?: {
       test(config: ModelConfig): Promise<LlmTestResult>
-      chat(request: { config: ModelConfig; messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> }): Promise<LlmChatResult>
-      chatStream(request: { config: ModelConfig; messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>): {
+      chat(request: LlmChatRequest): Promise<LlmChatResult>
+      chatStream(request: LlmChatRequest): {
         onChunk(callback: (delta: string) => void): () => void
         onDone(callback: (finishReason?: string) => void): () => void
         onError(callback: (error: string) => void): () => void

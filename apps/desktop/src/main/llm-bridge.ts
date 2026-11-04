@@ -1,5 +1,5 @@
 import { ipcMain, net as electronNet } from 'electron'
-import { normalizeModelConfig } from '@localforge/shared/model-config'
+import { normalizeModelConfig, parseReasoningEfforts } from '@localforge/shared/model-config'
 import type { LlmChatRequest, LlmChatResult, LlmTestResult, ModelConfig } from '@localforge/shared/model-config'
 
 /*
@@ -23,8 +23,9 @@ const authHeaders = (config: ModelConfig): Record<string, string> =>
 
 /** 由思考强度决定请求体：off 走 chat_template_kwargs 关思考，其余透传 vLLM 的 reasoning_effort。 */
 function applyEffort(body: Record<string, unknown>, config: ModelConfig): void {
-  if (config.effort === 'off') body.chat_template_kwargs = { enable_thinking: false }
-  else body.reasoning_effort = config.effort
+  const effort = parseReasoningEfforts(config.effort)[0]
+  if (effort === 'off') body.chat_template_kwargs = { enable_thinking: false }
+  else body.reasoning_effort = effort
   if (config.maxTokens) body.max_tokens = config.maxTokens
 }
 
@@ -36,8 +37,21 @@ function assertChatRequest(request: unknown): LlmChatRequest {
   const sanitized = messages.map((message): LlmChatRequest['messages'][number] => {
     const { role, content } = message as { role?: unknown; content?: unknown }
     if (role !== 'system' && role !== 'user' && role !== 'assistant') throw new Error('对话角色只能是 system/user/assistant')
-    if (typeof content !== 'string' || !content.trim()) throw new Error('对话内容不能为空')
-    return { role, content }
+    if (typeof content === 'string' && content.trim()) return { role, content }
+    if (role !== 'user' || !Array.isArray(content) || !content.length) throw new Error('对话内容不能为空或格式无效')
+    let imageCount = 0
+    const parts: Exclude<LlmChatRequest['messages'][number]['content'], string> = content.map((part: unknown) => {
+      if (!part || typeof part !== 'object') throw new Error('对话内容格式无效')
+      const value = part as { type?: unknown; text?: unknown; image_url?: { url?: unknown } }
+      if (value.type === 'text' && typeof value.text === 'string' && value.text.trim()) return { type: 'text', text: value.text }
+      if (value.type === 'image_url' && typeof value.image_url?.url === 'string') {
+        const url = value.image_url.url
+        if (++imageCount > 4 || url.length > 5_592_430 || !/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(url)) throw new Error('图片格式无效或超过限制')
+        return { type: 'image_url', image_url: { url } }
+      }
+      throw new Error('对话内容格式无效')
+    })
+    return { role, content: parts }
   })
   return { config: normalized, messages: sanitized }
 }
@@ -96,14 +110,14 @@ function createSseParser(onDelta: (text: string) => void, onFinish: (reason?: st
   let buffer = ''
   return (chunk: string): void => {
     buffer += chunk
-    let boundary = buffer.indexOf('\n\n')
-    while (boundary !== -1) {
-      const frame = buffer.slice(0, boundary)
-      buffer = buffer.slice(boundary + 2)
-      boundary = buffer.indexOf('\n\n')
-      const dataLine = frame.split('\n').find((line) => line.startsWith('data:'))
-      if (!dataLine) continue
-      const data = dataLine.slice(5).trim()
+    let boundary = /\r?\n\r?\n/.exec(buffer)
+    while (boundary) {
+      const frame = buffer.slice(0, boundary.index)
+      buffer = buffer.slice(boundary.index + boundary[0].length)
+      boundary = /\r?\n\r?\n/.exec(buffer)
+      const dataLines = frame.split(/\r?\n/).filter((line) => line.startsWith('data:'))
+      if (!dataLines.length) continue
+      const data = dataLines.map((line) => line.slice(5).replace(/^ /, '')).join('\n')
       if (data === '[DONE]') { onFinish(); return }
       try {
         const parsed = JSON.parse(data) as { choices?: Array<{ delta?: { content?: unknown }; finish_reason?: unknown }> }

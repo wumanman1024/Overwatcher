@@ -1,4 +1,4 @@
-export type ReasoningEffort = 'off' | 'low' | 'medium' | 'xhigh'
+export type ReasoningEffort = string
 
 /** 一条大模型服务配置。全部字段都由用户填写，代码里不提供任何真实地址或模型名的默认值。 */
 export interface ModelConfig {
@@ -10,7 +10,7 @@ export interface ModelConfig {
   modelId: string
   /** 明文保存，内网服务可留空。 */
   apiKey: string
-  /** vLLM 的 reasoning_effort；off 表示关闭思考。 */
+  /** 可选思考等级，逗号分隔；第一项为默认值，off 表示关闭思考。 */
   effort: ReasoningEffort
   temperature: number
   maxTokens?: number
@@ -22,19 +22,25 @@ export interface ModelConfig {
 export type ModelConfigInput = Omit<ModelConfig, 'id' | 'isDefault'>
 
 /** 渲染层把配置原样带进主进程，主进程不落盘也不持有默认地址。 */
-export interface LlmChatRequest { config: ModelConfig; messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> }
+export type LlmMessageContent = string | Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }>
+export interface LlmChatRequest { config: ModelConfig; messages: Array<{ role: 'system' | 'user' | 'assistant'; content: LlmMessageContent }> }
 export interface LlmChatResult { content: string; finishReason?: string }
 export interface LlmTestResult { ok: boolean; count?: number; error?: string }
 
-export const REASONING_EFFORTS: ReasoningEffort[] = ['off', 'low', 'medium', 'xhigh']
-export const REASONING_EFFORT_LABEL: Record<ReasoningEffort, string> = { off: '关闭（最快）', low: '低', medium: '中', xhigh: '高' }
+export const DEFAULT_REASONING_EFFORT: ReasoningEffort = 'medium'
+
+/** 空项和重复项不参与选择；兼容旧版单个等级。 */
+export function parseReasoningEfforts(value: unknown): string[] {
+  const values = typeof value === 'string' ? value.split(/[,，]/).map((item) => item.trim()).filter(Boolean) : []
+  return [...new Set(values.length ? values : [DEFAULT_REASONING_EFFORT])]
+}
 
 const DEFAULT_TEMPERATURE = 0.2
 const DEFAULT_TIMEOUT_MS = 120_000
 const MIN_TIMEOUT_MS = 1_000
 const MAX_TIMEOUT_MS = 600_000
 
-const effortOf = (value: unknown): ReasoningEffort => (REASONING_EFFORTS.includes(value as ReasoningEffort) ? value as ReasoningEffort : 'off')
+const effortOf = (value: unknown): ReasoningEffort => parseReasoningEfforts(value).join(',')
 const bounded = (value: unknown, fallback: number, min: number, max: number): number => {
   const numeric = Number(value)
   if (!Number.isFinite(numeric)) return fallback

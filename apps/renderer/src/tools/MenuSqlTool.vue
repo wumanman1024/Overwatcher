@@ -10,6 +10,7 @@ import { addChild, createNode, derivePermsPrefix, deriveRouteName, findNode, loc
 import { generateSql } from '../menu-sql/sql'
 import { summarize, validateMenuTree } from '../menu-sql/validate'
 import { useModels } from '../use-models'
+import { parseReasoningEfforts } from '@localforge/shared/model-config'
 import type { MenuNode, MenuType, SqlOptions } from '../menu-sql/types'
 
 const router = useRouter()
@@ -114,7 +115,7 @@ async function generate() {
   try {
     const serviceUrl = new URL(config.baseUrl)
     const endpoint = `${serviceUrl.origin}${serviceUrl.pathname.replace(/\/+$/, '')}/chat/completions`
-    logRun(`开始请求模型 ${config.name}（${config.modelId}），共 ${lines.length} 个节点。`, JSON.stringify({ endpoint, model: config.modelId, temperature: config.temperature, effort: config.effort, maxTokens: config.maxTokens, timeoutMs: config.timeoutMs, messages }, null, 2))
+    logRun(`开始请求模型 ${config.name}（${config.modelId}），共 ${lines.length} 个节点。`, JSON.stringify({ endpoint, model: config.modelId, temperature: config.temperature, effort: parseReasoningEfforts(config.effort)[0], maxTokens: config.maxTokens, timeoutMs: config.timeoutMs, messages }, null, 2))
     const result = await window.llmTools.chat({
       config: { ...config },
       messages

@@ -44,7 +44,7 @@ function migrate(db: DatabaseType): void {
       base_url     TEXT NOT NULL,
       model_id     TEXT NOT NULL,
       api_key      TEXT NOT NULL DEFAULT '',
-      effort       TEXT NOT NULL DEFAULT 'off',
+      effort       TEXT NOT NULL DEFAULT 'medium',
       temperature  REAL NOT NULL DEFAULT 0.2,
       max_tokens   INTEGER,
       timeout_ms   INTEGER NOT NULL DEFAULT 120000,
