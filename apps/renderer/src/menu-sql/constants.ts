@@ -54,3 +54,6 @@ export const DRAFT_STORAGE_KEY = 'localforge:menu-sql-draft'
 export const DRAFT_OPTIONS_KEY = 'localforge:menu-sql-options'
 /** 粘贴进来的中文菜单树原文，与生成结果分开存，改文案不会丢已生成的树。 */
 export const DRAFT_SOURCE_KEY = 'localforge:menu-sql-source'
+
+/** 勾选过的按钮权限动作，与生成结果分开存：换一棵树也不用重挑一遍。 */
+export const BUTTON_PRESET_KEY = 'localforge:menu-sql-button-actions'

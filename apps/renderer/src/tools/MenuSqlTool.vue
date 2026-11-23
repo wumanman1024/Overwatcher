@@ -3,7 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import ToolboxPage from '../ToolboxPage.vue'
-import { DRAFT_OPTIONS_KEY, DRAFT_SOURCE_KEY, DRAFT_STORAGE_KEY, FLAG_LABELS, MENU_ICONS, MENU_TYPE_LABEL } from '../menu-sql/constants'
+import { applyButtons, collectPages, normalizeActions, planButtons, summarizePlans, ALL_BUTTON_ACTIONS, BUTTON_ACTION_GROUPS, DEFAULT_BUTTON_ACTIONS, type ButtonScope } from '../menu-sql/buttons'
+import { BUTTON_PRESET_KEY, DRAFT_OPTIONS_KEY, DRAFT_SOURCE_KEY, DRAFT_STORAGE_KEY, FLAG_LABELS, MENU_ICONS, MENU_TYPE_LABEL } from '../menu-sql/constants'
 import { buildTree, buildUserPrompt, SYSTEM_PROMPT } from '../menu-sql/llm'
 import { countByDepth, parseMenuText } from '../menu-sql/parse-tree'
 import { addChild, createNode, derivePermsPrefix, deriveRouteName, findNode, locate, moveSibling, nextOrderNum, normalizeOrder, removeNode, updateNode } from '../menu-sql/model'
@@ -130,6 +131,8 @@ async function generate() {
     message.value = outcome.notes.length
       ? `已生成 ${lines.length} 个节点。${outcome.notes.join(' ')}`
       : `已生成 ${lines.length} 个节点，${summary.errors ? `${summary.errors} 个错误待修正` : '校验通过'}。`
+    // 粘贴的树里没写动作词时整棵树可能一个按钮都没有，主动提一句，省得对着缺 perms 的表纳闷。
+    if (missingButtons.value) message.value += ` 需要按钮权限的话，在「微调」里勾选动作可一次补 ${missingButtons.value} 个。`
     logRun(message.value)
     ElMessage.success({ message: '菜单 SQL 已生成', duration: 1_600 })
   } catch (error) {
@@ -152,6 +155,7 @@ function generateOffline() {
   collapsed.value = new Set()
   lastGeneratedJson = JSON.stringify(menuTree.value)
   message.value = `已离线生成 ${parsedStat.value.total} 个节点（英文标识未经翻译）：${outcome.notes.join(' ') || '全部沿用原名称。'}`
+  if (missingButtons.value) message.value += ` 需要按钮权限的话，在「微调」里勾选动作可一次补 ${missingButtons.value} 个。`
 }
 
 const selected = computed(() => (selectedId.value ? findNode(menuTree.value, selectedId.value) : undefined))
@@ -276,6 +280,32 @@ const derivePerms = () => {
   patch('perms', matched ? `${prefix}:${matched}` : `${prefix}:list`)
 }
 
+/* ---------- 批量补按钮权限 ---------- */
+const buttonActions = ref<string[]>([...DEFAULT_BUTTON_ACTIONS])
+const buttonScope = ref<ButtonScope>('all')
+
+/** 计划随勾选、范围、选中节点实时重算，只算不写，按钮条数才敢直接写在标签上。 */
+const buttonPlans = computed(() => planButtons(collectPages(menuTree.value, buttonScope.value, selectedId.value), buttonActions.value))
+const buttonPreview = computed(() => summarizePlans(buttonPlans.value))
+const permsSample = computed(() => buttonPlans.value.find((plan) => plan.add.length)?.add[0]?.perms ?? '')
+/** 整棵树口径的缺口，用来在生成完成后提醒一句「还差按钮」。 */
+const missingButtons = computed(() => summarizePlans(planButtons(collectPages(menuTree.value, 'all', selectedId.value), buttonActions.value)).buttons)
+
+const applyButtonPlan = () => {
+  // 先留存写入前的统计：写入后 exists 会把刚补的按钮算进去，提示会虚高。
+  const preview = buttonPreview.value
+  const targets = buttonPlans.value.filter((plan) => plan.add.length)
+  if (!targets.length) { message.value = '当前范围内没有需要补的按钮，换个范围或先勾选权限动作。'; return }
+  const { tree, added } = applyButtons(menuTree.value, targets)
+  menuTree.value = tree
+  const notes = [`已为 ${targets.length} 个菜单补 ${added} 个按钮权限`]
+  if (preview.exists) notes.push(`${preview.exists} 个已存在`)
+  if (preview.conflicts) notes.push(`${preview.conflicts} 个因同级同名跳过`)
+  if (preview.blocked) notes.push(`${preview.blocked} 个缺权限标识未处理`)
+  message.value = `${notes.join('，')}。`
+  ElMessage.success({ message: `已补 ${added} 个按钮权限`, duration: 1_600 })
+}
+
 /* ---------- 示例 / 导入导出 ---------- */
 const sample = (): MenuNode[] => [
   createNode('M', { menuName: '系统管理', path: 'system', icon: 'system', orderNum: 1, children: [
@@ -307,17 +337,18 @@ const clearAll = () => {
   message.value = '已清空。'
 }
 
-const exportJson = () => download(`${fileName.value.replace(/\.sql$/i, '') || 'menu'}.json`, JSON.stringify({ version: 1, tree: menuTree.value, options: sqlOptions }, null, 2), 'application/json')
+const exportJson = () => download(`${fileName.value.replace(/\.sql$/i, '') || 'menu'}.json`, JSON.stringify({ version: 1, tree: menuTree.value, options: sqlOptions, buttons: buttonActions.value }, null, 2), 'application/json')
 
 const importJson = async (event: Event) => {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
   try {
-    const parsed = JSON.parse(await file.text()) as { tree?: unknown; options?: Partial<SqlOptions> }
+    const parsed = JSON.parse(await file.text()) as { tree?: unknown; options?: Partial<SqlOptions>; buttons?: unknown }
     if (!Array.isArray(parsed.tree)) throw new Error('文件里找不到 tree 数组')
     menuTree.value = reviveTree(parsed.tree)
     if (parsed.options) Object.assign(sqlOptions, parsed.options)
+    if (Array.isArray(parsed.buttons)) buttonActions.value = normalizeActions(parsed.buttons)
     selectedId.value = ''
     message.value = `已导入 ${countTree(menuTree.value)} 个菜单节点。`
   } catch (error) {
@@ -404,6 +435,12 @@ onMounted(() => {
     }
     const rawOptions = localStorage.getItem(DRAFT_OPTIONS_KEY)
     if (rawOptions) Object.assign(sqlOptions, JSON.parse(rawOptions))
+    // 勾选过的动作是跨树复用的偏好，单独存一个键，清空草稿也不会丢。
+    const rawButtons = localStorage.getItem(BUTTON_PRESET_KEY)
+    if (rawButtons) {
+      const saved: unknown = JSON.parse(rawButtons)
+      if (Array.isArray(saved)) buttonActions.value = normalizeActions(saved)
+    }
   } catch {
     message.value = '上次草稿读取失败，已从空白开始。'
   }
@@ -419,6 +456,7 @@ watch(sourceRows, (rows) => {
 }, { deep: true })
 watch(sourceMode, (mode) => localStorage.setItem(SOURCE_MODE_KEY, mode))
 watch(sqlOptions, (options) => localStorage.setItem(DRAFT_OPTIONS_KEY, JSON.stringify(options)), { deep: true })
+watch(buttonActions, (actions) => localStorage.setItem(BUTTON_PRESET_KEY, JSON.stringify(actions)), { deep: true })
 onBeforeUnmount(() => clearTimeout(draftTimer))
 
 const typeModel = computed({
@@ -430,7 +468,7 @@ const typeModel = computed({
 <template>
   <ToolboxPage>
     <header class="toolbox-heading">
-      <div><p>智能体 / 菜单 SQL</p><h2>菜单管理 SQL 生成器</h2><span>填写或粘贴中文菜单，由大模型译出英文标识并生成 sys_menu 的 MySQL 脚本。</span></div>
+      <div><p>智能体 / 菜单 SQL</p><h2>菜单管理 SQL 生成器</h2><span>填写或粘贴中文菜单，由大模型译出英文标识并生成 sys_menu 的 MySQL 脚本；按钮权限可按动作勾选批量补。</span></div>
       <button class="back-button" @click="backToPortal">‹ 返回工具列表</button>
     </header>
 
@@ -494,7 +532,7 @@ const typeModel = computed({
     </p>
 
     <details v-if="hasTree" class="menu-tune">
-      <summary>微调（可选）：调整结构、修改个别英文标识或图标</summary>
+      <summary>微调（可选）：调整结构、批量补按钮权限、修改英文标识或图标</summary>
       <section class="json-actions menu-tune-toolbar">
         <button class="primary" @click="addNode('M', true)">+ 一级目录</button>
         <button :disabled="!selected" @click="addNode('C')">+ 子菜单</button>
@@ -503,6 +541,40 @@ const typeModel = computed({
         <button @click="loadSample">示例数据</button>
         <button :disabled="!hasTree" @click="renumber">重排顺序</button>
       </section>
+
+      <div class="menu-buttons">
+        <div class="menu-buttons-bar">
+          <strong>批量补按钮权限</strong>
+          <label>范围
+            <select v-model="buttonScope">
+              <option value="all">全部菜单</option>
+              <option value="branch">选中分支</option>
+              <option value="page">仅选中菜单</option>
+            </select>
+          </label>
+          <span class="menu-buttons-presets">
+            <button type="button" @click="buttonActions = [...DEFAULT_BUTTON_ACTIONS]">增删改查</button>
+            <button type="button" @click="buttonActions = [...ALL_BUTTON_ACTIONS]">全选</button>
+            <button type="button" :disabled="!buttonActions.length" @click="buttonActions = []">清空</button>
+          </span>
+          <button class="primary" type="button" :disabled="!buttonPreview.buttons" @click="applyButtonPlan">⚡ 补 {{ buttonPreview.buttons }} 个按钮（{{ buttonPreview.pages }} 个菜单）</button>
+        </div>
+        <div v-for="group in BUTTON_ACTION_GROUPS" :key="group.title" class="menu-buttons-group">
+          <span class="menu-buttons-title">{{ group.title }}</span>
+          <label v-for="item in group.items" :key="item.action" class="menu-button-chip" :class="{ on: buttonActions.includes(item.action) }">
+            <input v-model="buttonActions" type="checkbox" :value="item.action" /><span>{{ item.label }}<small>{{ item.action }}</small></span>
+          </label>
+        </div>
+        <p class="menu-buttons-hint">
+          <template v-if="!buttonActions.length">先勾选要生成的权限动作；按钮名取菜单名去掉「管理」再拼动作，例如 岗位管理 → 岗位审核。</template>
+          <template v-else-if="buttonPreview.buttons">权限码沿用菜单已有的 模块:资源 前缀{{ permsSample ? `，如 ${permsSample}` : '' }}{{ buttonPreview.exists ? `；${buttonPreview.exists} 个已存在会跳过` : '' }}。</template>
+          <template v-else-if="buttonPreview.exists">当前范围内的菜单已经补齐勾选的按钮权限。</template>
+          <template v-else-if="buttonScope !== 'all'">选中的不是页面：按钮只能挂在菜单（C）下，目录（M）下挂不了，换「选中分支」或「全部菜单」。</template>
+          <template v-else>树里还没有菜单（C）节点，按钮只能挂在菜单下。</template>
+          <template v-if="buttonPreview.conflicts">有 {{ buttonPreview.conflicts }} 个按钮因同级已有同名节点被跳过，请在左侧手工确认。</template>
+          <template v-if="buttonPreview.blocked">{{ buttonPreview.blocked }} 个页面既无权限标识也推导不出前缀，请先补权限标识或路由地址。</template>
+        </p>
+      </div>
 
     <section v-if="hasTree" class="menu-workbench">
       <div class="menu-tree-pane">
