@@ -1,10 +1,14 @@
-export const REASONING_EFFORTS = ['off', 'low', 'medium', 'xhigh'];
-export const REASONING_EFFORT_LABEL = { off: '关闭（最快）', low: '低', medium: '中', xhigh: '高' };
+export const DEFAULT_REASONING_EFFORT = 'medium';
+/** 空项和重复项不参与选择；兼容旧版单个等级。 */
+export function parseReasoningEfforts(value) {
+    const values = typeof value === 'string' ? value.split(/[,，]/).map((item) => item.trim()).filter(Boolean) : [];
+    return [...new Set(values.length ? values : [DEFAULT_REASONING_EFFORT])];
+}
 const DEFAULT_TEMPERATURE = 0.2;
 const DEFAULT_TIMEOUT_MS = 120_000;
 const MIN_TIMEOUT_MS = 1_000;
 const MAX_TIMEOUT_MS = 600_000;
-const effortOf = (value) => (REASONING_EFFORTS.includes(value) ? value : 'off');
+const effortOf = (value) => parseReasoningEfforts(value).join(',');
 const bounded = (value, fallback, min, max) => {
     const numeric = Number(value);
     if (!Number.isFinite(numeric))
