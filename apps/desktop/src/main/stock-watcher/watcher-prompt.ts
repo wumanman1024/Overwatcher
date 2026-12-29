@@ -296,7 +296,7 @@ export function buildSingleStockContextText(
   }
 
   if (extra?.previousReview && extra.previousReview.tradeDate < todayStr) {
-    lines.push(`上一交易日（${extra.previousReview.tradeDate}）收盘预案摘要：\n${extra.previousReview.content.slice(0, 360)}`)
+    lines.push(`昨日预案(${extra.previousReview.tradeDate})：${extra.previousReview.content.replace(/\s+/g, ' ').slice(0, 180)}`)
   }
 
   if (!quote) {
@@ -330,11 +330,10 @@ export function buildSingleStockContextText(
       lines.push(`短线涨速：${speedParts.join('，')}`)
     }
     if (quote.recentTrends?.length) {
-      const trendText = quote.recentTrends
-        .slice(-10)
-        .map((pt) => `${pt.time} ${p(pt.price)}(均${p(pt.avgPrice)})`)
-        .join(' -> ')
-      lines.push(`近10分钟分时：${trendText}`)
+      const recent6 = quote.recentTrends.slice(-6)
+      const latestAvg = recent6[recent6.length - 1]?.avgPrice
+      const trendText = recent6.map((pt) => `${pt.time}:${p(pt.price)}`).join(' -> ')
+      lines.push(`近6分钟分时(均价${latestAvg ? p(latestAvg) : '—'})：${trendText}`)
     }
 
     if (quote.orderBook && !simulatedTime) {
@@ -357,10 +356,10 @@ export function buildSingleStockContextText(
 
   if (quote.announcements?.length) {
     const annLines = quote.announcements
-      .slice(0, 5)
-      .map((a) => `  [${a.date}] ${a.title}`)
-      .join('\n')
-    lines.push(`近期公告标题：\n${annLines}`)
+      .slice(0, 3)
+      .map((a) => `[${a.date}] ${a.title.slice(0, 42)}`)
+      .join('；')
+    lines.push(`近期公告：${annLines}`)
   }
 
   if (quote.recentDailyBars?.length) {
@@ -372,17 +371,15 @@ export function buildSingleStockContextText(
     const ma10 = bars.length >= 10
       ? bars.slice(-10).reduce((sum, b) => sum + b.close, 0) / 10
       : undefined
-    const high10 = Math.max(...bars.map((b) => b.high))
-    const low10 = Math.min(...bars.map((b) => b.low))
     const avgAmt5 = last5.reduce((sum, b) => sum + b.amount, 0) / last5.length
 
     lines.push(
-      `历史日K技术参考（不含今日，近${bars.length}个交易日）：5日高点(短期压力) ${p(high5)}，5日低点(短期支撑) ${p(low5)}，MA5 ${p(ma5)}${ma10 !== undefined ? `，MA10 ${p(ma10)}` : ''}，${bars.length}日区间 ${p(low10)}~${p(high10)}，近5日均成交额 ${formatAmount(avgAmt5)}`
+      `日K参考(前${bars.length}日)：5日高(压)${p(high5)}｜5日低(撑)${p(low5)}｜MA5 ${p(ma5)}${ma10 !== undefined ? `｜MA10 ${p(ma10)}` : ''}｜5日均额${formatAmount(avgAmt5)}`
     )
     const barLines = last5.map(
-      (b) => `  ${b.date}: 开${p(b.open)} 高${p(b.high)} 低${p(b.low)} 收${p(b.close)} (${sign(b.changePercent)}${b.changePercent.toFixed(2)}%, 换手${b.turnoverRate.toFixed(2)}%, 额${formatAmount(b.amount)})`
+      (b) => `${b.date.slice(5)}: ${p(b.open)}/${p(b.high)}/${p(b.low)}/${p(b.close)}(${sign(b.changePercent)}${b.changePercent.toFixed(1)}%,换${b.turnoverRate.toFixed(1)}%)`
     )
-    lines.push(`前${last5.length}个交易日日K：\n${barLines.join('\n')}`)
+    lines.push(`前5日K(开/高/低/收)：${barLines.join('；')}`)
   }
 
   return lines.join('\n')
@@ -416,13 +413,13 @@ export function buildLlmMessagesForStock(params: {
   const { holding, quote, history, triggerReason, userQuestion, simulatedTime, marketIndices, todayTrades, previousReview } = params
   const messages: LlmChatRequest['messages'] = [{ role: 'system', content: SYSTEM_PROMPT }]
 
-  // 携带最近 6 条已完成且非折叠的历史对话，保持单股连续上下文且控制 Token
+  // 仅携带最近 4 条已完成、非折叠、非复盘的历史消息，且单条截断，严格控制上下文体积
   const recentHistory = history
-    .filter((m) => m.state === 'complete' && !m.compact && m.content.trim())
-    .slice(-6)
+    .filter((m) => m.state === 'complete' && !m.compact && m.triggerType !== 'review' && m.content.trim())
+    .slice(-4)
 
   for (const item of recentHistory) {
-    messages.push({ role: item.role, content: item.content })
+    messages.push({ role: item.role, content: item.content.slice(0, 360) })
   }
 
   const contextText = buildSingleStockContextText(holding, quote, simulatedTime, {

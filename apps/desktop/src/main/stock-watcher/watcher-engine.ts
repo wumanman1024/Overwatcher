@@ -124,14 +124,20 @@ export class StockWatcherEngine {
     this.hooks.onStateChange(this.getState())
   }
 
-  private resolveModel(): ModelConfig | null {
+  private resolveModel(maxOutputTokensCap: number): ModelConfig | null {
     const models = listModels()
     if (!models.length) return null
-    if (this.settings.modelId) {
-      const matched = models.find((m) => m.id === this.settings.modelId)
-      if (matched) return matched
-    }
-    return models.find((m) => m.isDefault) ?? models[0] ?? null
+    const picked =
+      (this.settings.modelId ? models.find((m) => m.id === this.settings.modelId) : undefined) ??
+      models.find((m) => m.isDefault) ??
+      models[0] ??
+      null
+    if (!picked) return null
+    const cappedMaxTokens =
+      picked.maxTokens && picked.maxTokens > 0
+        ? Math.min(picked.maxTokens, maxOutputTokensCap)
+        : maxOutputTokensCap
+    return { ...picked, maxTokens: cappedMaxTokens }
   }
 
   private async getRecentDailyBars(holding: StockHolding): Promise<StockDailyBar[]> {
@@ -494,51 +500,6 @@ export class StockWatcherEngine {
     return true
   }
 
-  private appendCompactHeartbeat(holding: StockHolding, quote: StockQuote): void {
-    const metrics = calculateHoldingMetrics(holding, quote)
-    const sign = (n: number) => (n > 0 ? '+' : '')
-    const text = `盘面横盘维持观察 · 现价 ${quote.price.toFixed(quote.precision)}（${sign(quote.changePercent)}${quote.changePercent.toFixed(2)}%），浮盈 ${sign(metrics.profitPercent)}${metrics.profitPercent.toFixed(2)}%，相对上次分析无明显异动`
-    const list = this.messagesByHolding[holding.id] ?? []
-    const lastMsg = list[list.length - 1]
-    // 若上一条本身就是折叠心跳行，直接原地更新时间与价格，避免连续堆砌多行
-    if (lastMsg && lastMsg.compact) {
-      this.messagesByHolding[holding.id] = [
-        ...list.slice(0, -1),
-        {
-          ...lastMsg,
-          content: text,
-          createdAt: Date.now(),
-          quoteSummary: {
-            price: quote.price,
-            changePercent: quote.changePercent,
-            profitPercent: metrics.profitPercent,
-            oneMinuteChangePercent: quote.oneMinuteChangePercent
-          }
-        }
-      ]
-      this.persist()
-      this.emit()
-      return
-    }
-    this.appendMessage(holding.id, {
-      id: randomUUID(),
-      holdingId: holding.id,
-      role: 'assistant',
-      content: text,
-      triggerType: 'periodic',
-      triggerLabel: '静默巡检',
-      compact: true,
-      quoteSummary: {
-        price: quote.price,
-        changePercent: quote.changePercent,
-        profitPercent: metrics.profitPercent,
-        oneMinuteChangePercent: quote.oneMinuteChangePercent
-      },
-      state: 'complete',
-      createdAt: Date.now()
-    })
-  }
-
   async recordTrade(
     holdingId: string,
     payload: { side: 'buy' | 'sell'; price: number; quantity: number; note?: string }
@@ -586,7 +547,7 @@ export class StockWatcherEngine {
     if (!holding) throw new Error('未找到对应持仓')
     if (this.busyByHolding[holdingId]) throw new Error('该股票正在生成内容，请稍候')
 
-    const model = this.resolveModel()
+    const model = this.resolveModel(3072)
     if (!model) throw new Error('尚未配置大模型，请先在左下角「模型管理」添加模型')
 
     // 拉取最新数据
@@ -1040,7 +1001,7 @@ export class StockWatcherEngine {
         }
       : undefined
 
-    const model = this.resolveModel()
+    const model = this.resolveModel(2048)
     if (!model) {
       const tipMsg: WatcherChatMessage = {
         id: randomUUID(),

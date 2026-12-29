@@ -34,6 +34,7 @@ const state = ref<StockWatcherState>({
   unreadByHolding: {},
   busyByHolding: {},
   replayByHolding: {},
+  liveStatusByHolding: {},
   tradesByHolding: {},
   reviewByHolding: {},
   settings: { ...DEFAULT_STOCK_WATCHER_SETTINGS }
@@ -126,6 +127,9 @@ const selectedBusy = computed(() =>
 )
 const selectedReplay = computed(() =>
   selectedHolding.value ? state.value.replayByHolding?.[selectedHolding.value.id] : undefined
+)
+const selectedLiveStatus = computed(() =>
+  selectedHolding.value ? state.value.liveStatusByHolding?.[selectedHolding.value.id] : undefined
 )
 const selectedAvailableSell = computed(() =>
   selectedHolding.value ? getAvailableSellQuantity(selectedHolding.value) : 0
@@ -276,7 +280,7 @@ async function toggleReplaySelected() {
       ElMessage.info('已停止今日走势回放测试')
     } else {
       await window.stockWatcher.startReplay(selectedHolding.value.id)
-      ElMessage.success('已开始模拟今日走势，每 30 秒逐步分析一次')
+      ElMessage.success('已筛出今日重点时刻，每 30 秒推送一个重点时刻分析（平淡时段自动跳过）')
     }
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '启动走势回放测试失败')
@@ -549,8 +553,12 @@ function fmtTime(ts?: number): string {
 }
 
 function triggerBadgeClass(type: string): string {
-  if (type === 'stop-loss' || type === 'minute-drop' || type === 'daily-drop') return 'badge-down'
-  if (type === 'take-profit' || type === 'minute-surge' || type === 'daily-surge') return 'badge-up'
+  if (type === 'stop-loss' || type === 'minute-drop' || type === 'daily-drop' || type === 'breakdown-low' || type === 'cross-vwap-down') {
+    return 'badge-down'
+  }
+  if (type === 'take-profit' || type === 'minute-surge' || type === 'daily-surge' || type === 'breakout-high' || type === 'cross-vwap-up' || type === 'volume-spike') {
+    return 'badge-up'
+  }
   return 'badge-info'
 }
 </script>
@@ -775,7 +783,7 @@ function triggerBadgeClass(type: string): string {
                 :class="{ active: selectedReplay?.running }"
                 @click="toggleReplaySelected"
               >
-                {{ selectedReplay?.running ? '停止回放' : '今日走势测试(30s)' }}
+                {{ selectedReplay?.running ? '停止回放' : '今日重点测试(30s)' }}
               </button>
               <button type="button" class="primary" :disabled="selectedBusy" @click="analyzeSelected">
                 {{ selectedBusy ? '分析中…' : '立即分析' }}
@@ -785,6 +793,16 @@ function triggerBadgeClass(type: string): string {
               </button>
             </div>
           </header>
+
+          <!-- 30 秒静默雷达状态条：平时只在这里安静刷新，不污染聊天流 -->
+          <div v-if="selectedLiveStatus" class="sw-radar-bar" :class="{ alert: selectedLiveStatus.isKeyMoment }">
+            <span class="sw-radar-dot" />
+            <small>30s雷达 {{ fmtTime(selectedLiveStatus.checkedAt) }}</small>
+            <span v-if="typeof selectedLiveStatus.thirtySecChangePercent === 'number'" :class="priceClass(selectedLiveStatus.thirtySecChangePercent)">
+              最新30s {{ fmtSigned(selectedLiveStatus.thirtySecChangePercent, 2, '%') }}
+            </span>
+            <strong class="sw-radar-summary">{{ selectedLiveStatus.summary }}</strong>
+          </div>
 
           <div ref="transcriptEl" class="sw-transcript" role="log" aria-live="polite">
             <div v-if="!selectedMessages.length" class="sw-chat-empty">
@@ -968,14 +986,14 @@ function triggerBadgeClass(type: string): string {
               </select>
             </label>
             <label>
-              <span>AI 定时盘面分析周期</span>
+              <span>AI 定时盘面播报（非重点时刻）</span>
               <select v-model.number="settingsForm.periodicReportSec">
-                <option :value="0">关闭（仅异动/止盈止损时播报）</option>
-                <option :value="30">每 30 秒（实时盯盘推荐）</option>
-                <option :value="60">每 1 分钟</option>
-                <option :value="300">每 5 分钟</option>
-                <option :value="600">每 10 分钟</option>
-                <option :value="900">每 15 分钟</option>
+                <option :value="0">关闭（推荐 · 仅重点时刻出声提醒）</option>
+                <option :value="30">每 30 秒播报</option>
+                <option :value="60">每 1 分钟播报</option>
+                <option :value="300">每 5 分钟播报</option>
+                <option :value="600">每 10 分钟播报</option>
+                <option :value="900">每 15 分钟播报</option>
               </select>
             </label>
             <label>
@@ -1590,6 +1608,43 @@ button.primary {
   padding: 10px 14px;
   border-bottom: 1px solid var(--border, #e5e7eb);
   background: rgba(248, 250, 252, 0.8);
+}
+
+.sw-radar-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--border, #e5e7eb);
+  background: rgba(241, 245, 249, 0.65);
+  font-size: 12px;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.sw-radar-bar.alert {
+  background: rgba(245, 158, 11, 0.12);
+  color: #92400e;
+}
+
+.sw-radar-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+}
+
+.sw-radar-bar.alert .sw-radar-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+}
+
+.sw-radar-summary {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sw-chat-title {
