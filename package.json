@@ -9,6 +9,7 @@
   "private": true,
   "packageManager": "pnpm@11.7.0",
   "scripts": {
+
     "postinstall": "pnpm --filter @localforge/desktop run rebuild",
     "dev": "pnpm --filter @localforge/desktop dev",
     "build": "pnpm --filter @localforge/shared build && pnpm --filter @localforge/desktop build",

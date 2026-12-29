@@ -24,6 +24,7 @@ import NvmTool from './tools/NvmTool.vue'
 import AssistantPromptTool from './tools/AssistantPromptTool.vue'
 import MenuSqlTool from './tools/MenuSqlTool.vue'
 import AgentChatTool from './tools/AgentChatTool.vue'
+import StockWatcherTool from './tools/StockWatcherTool.vue'
 
 export const router = createRouter({
   history: createMemoryHistory(),
@@ -52,6 +53,7 @@ export const router = createRouter({
     { path: '/nvm', name: 'nvm', component: NvmTool },
     { path: '/assistant-prompt', name: 'assistant-prompt', component: AssistantPromptTool },
     { path: '/menu-sql', name: 'menu-sql', component: MenuSqlTool },
-    { path: '/agent-chat', name: 'agent-chat', component: AgentChatTool }
+    { path: '/agent-chat', name: 'agent-chat', component: AgentChatTool },
+    { path: '/stock-watcher', name: 'stock-watcher', component: StockWatcherTool }
   ]
 })

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, net as electronNet, screen, Tray } from 'electron'
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, net as electronNet, screen, shell, Tray } from 'electron'
 import type { HardwareProfile, MetricSnapshot } from '@localforge/shared/metrics'
 import { validateModelInput } from '@localforge/shared/model-config'
 import type { ModelConfigInput } from '@localforge/shared/model-config'
@@ -24,6 +24,8 @@ import { ensureSingleInstance } from './startup'
 import { installMainErrorLogging } from './runtime-errors'
 import { registerLlmIpc } from './llm-bridge'
 import { deleteModel, listModels, saveModel, setDefaultModel } from './model-store'
+import { StockWatcherEngine } from './stock-watcher/watcher-engine'
+import { buildEastMoneyDetailUrl, type StockHoldingInput, type StockMarket, type StockWatcherSettings } from '@localforge/shared/stock-watcher'
 
 configureWindowsPowerShellEnvironment()
 installMainErrorLogging()
@@ -875,6 +877,83 @@ app.whenReady().then(() => {
     const outputPath = resolve(result.filePath)
     await writeFile(outputPath, content, 'utf8')
     return { path: outputPath }
+  })
+
+  let activeWatcherHoldingId: string | null = null
+  const stockWatcher = new StockWatcherEngine({
+    onStateChange: (state) => {
+      if (toolboxWindow && !toolboxWindow.isDestroyed()) {
+        toolboxWindow.webContents.send('stock-watcher:state', state)
+      }
+    },
+    onNotificationClick: (holdingId) => {
+      openToolbox()
+      const sendFocus = () => {
+        if (toolboxWindow && !toolboxWindow.isDestroyed()) {
+          toolboxWindow.webContents.send('stock-watcher:focus-holding', holdingId)
+        }
+      }
+      if (toolboxWindow?.webContents.isLoading()) {
+        toolboxWindow.webContents.once('did-finish-load', sendFocus)
+      } else {
+        sendFocus()
+      }
+    },
+    isHoldingFocused: (holdingId) =>
+      Boolean(toolboxWindow && !toolboxWindow.isDestroyed() && toolboxWindow.isVisible() && toolboxWindow.isFocused() && activeWatcherHoldingId === holdingId),
+    getNotificationIcon: () => applicationIconPath()
+  })
+
+  ipcMain.handle('stock-watcher:get-state', () => stockWatcher.getState())
+  ipcMain.handle('stock-watcher:search', (_event, keyword: unknown) =>
+    stockWatcher.searchStock(typeof keyword === 'string' ? keyword : '')
+  )
+  ipcMain.handle('stock-watcher:save-holding', (_event, payload: unknown) => {
+    const { input, id } = (payload ?? {}) as { input?: StockHoldingInput; id?: string }
+    if (!input || typeof input !== 'object') throw new Error('持仓参数无效')
+    return stockWatcher.saveHolding(input, typeof id === 'string' ? id : undefined)
+  })
+  ipcMain.handle('stock-watcher:remove-holding', (_event, id: unknown) => {
+    if (typeof id !== 'string' || !id) throw new Error('缺少持仓标识')
+    stockWatcher.removeHolding(id)
+  })
+  ipcMain.handle('stock-watcher:update-settings', (_event, patch: unknown) =>
+    stockWatcher.updateSettings((patch && typeof patch === 'object' ? patch : {}) as Partial<StockWatcherSettings>)
+  )
+  ipcMain.handle('stock-watcher:start', () => stockWatcher.start())
+  ipcMain.handle('stock-watcher:stop', () => stockWatcher.stop())
+  ipcMain.handle('stock-watcher:refresh-quotes', () => stockWatcher.refreshQuotes())
+  ipcMain.handle('stock-watcher:analyze-now', (_event, holdingId: unknown) => {
+    if (typeof holdingId !== 'string' || !holdingId) throw new Error('请选择要分析的持仓')
+    return stockWatcher.analyzeNow(holdingId)
+  })
+  ipcMain.handle('stock-watcher:send-message', (_event, payload: unknown) => {
+    const { holdingId, content } = (payload ?? {}) as { holdingId?: unknown; content?: unknown }
+    if (typeof holdingId !== 'string' || !holdingId) throw new Error('请选择要对话的持仓')
+    if (typeof content !== 'string' || !content.trim()) throw new Error('消息内容不能为空')
+    return stockWatcher.sendUserMessage(holdingId, content)
+  })
+  ipcMain.handle('stock-watcher:clear-messages', (_event, holdingId: unknown) => {
+    if (typeof holdingId !== 'string' || !holdingId) return
+    stockWatcher.clearMessages(holdingId)
+  })
+  ipcMain.handle('stock-watcher:mark-read', (_event, holdingId: unknown) => {
+    if (typeof holdingId !== 'string' || !holdingId) return
+    stockWatcher.markHoldingRead(holdingId)
+  })
+  ipcMain.on('stock-watcher:set-active-holding', (_event, holdingId: unknown) => {
+    activeWatcherHoldingId = typeof holdingId === 'string' && holdingId ? holdingId : null
+    if (activeWatcherHoldingId) stockWatcher.markHoldingRead(activeWatcherHoldingId)
+  })
+  ipcMain.handle('stock-watcher:open-external', async (_event, payload: unknown) => {
+    const { code, market } = (payload ?? {}) as { code?: unknown; market?: unknown }
+    if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new Error('股票代码无效')
+    const normalizedMarket: StockMarket = market === 1 ? 1 : 0
+    await shell.openExternal(buildEastMoneyDetailUrl(code, normalizedMarket))
+  })
+
+  app.on('before-quit', () => {
+    stockWatcher.dispose()
   })
 
   tray = new Tray(nativeImage.createFromPath(trayIconPath()).resize({ width: 32, height: 32 }))

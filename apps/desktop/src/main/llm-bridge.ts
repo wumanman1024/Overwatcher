@@ -173,6 +173,51 @@ async function chatStream(event: Electron.IpcMainEvent, payload: unknown): Promi
   }
 }
 
+export async function requestLlmChatStream(
+  payload: LlmChatRequest,
+  onDelta: (delta: string) => void
+): Promise<LlmChatResult> {
+  const { config, messages } = assertChatRequest(payload)
+  const body: Record<string, unknown> = { model: config.modelId, messages, temperature: config.temperature, stream: true }
+  applyEffort(body, config)
+  const response = await electronNet.fetch(endpoint(config.baseUrl, CHAT_PATH), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'text/event-stream', ...authHeaders(config) },
+    body: JSON.stringify(body),
+    signal: timeoutOf(config)
+  })
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '')
+    throw new Error(`模型服务响应异常（${response.status}）${detail ? `：${detail.slice(0, 300)}` : ''}`)
+  }
+  if (!response.body) throw new Error('模型服务没有返回可读取的数据流')
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder('utf-8')
+  let content = ''
+  let finishReason: string | undefined
+  let finished = false
+  const consume = createSseParser(
+    (delta) => {
+      content += delta
+      onDelta(delta)
+    },
+    (reason) => {
+      if (!finished) {
+        finished = true
+        finishReason = reason
+      }
+    }
+  )
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    consume(decoder.decode(value, { stream: true }))
+  }
+  consume(decoder.decode())
+  if (!content.trim()) throw new Error('模型没有返回内容，可降低思考强度或缩短输入后重试')
+  return { content, finishReason }
+}
+
 export function registerLlmIpc(): void {
   ipcMain.handle('llm:test', (_event, request: unknown) => testConnection(assertConfigOnly(request)))
   ipcMain.handle('llm:chat', (_event, request: unknown) => chat(request))

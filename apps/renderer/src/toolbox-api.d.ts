@@ -1,5 +1,13 @@
 import type { MetricSnapshot } from '@localforge/shared/metrics'
 import type { LlmChatRequest, LlmChatResult, LlmTestResult, ModelConfig, ModelConfigInput } from '@localforge/shared/model-config'
+import type {
+  StockHolding,
+  StockHoldingInput,
+  StockMarket,
+  StockSearchItem,
+  StockWatcherSettings,
+  StockWatcherState
+} from '@localforge/shared/stock-watcher'
 
 declare global {
   type CleanupTarget = { id: string; path: string }
@@ -41,6 +49,24 @@ declare global {
         onDone(callback: (finishReason?: string) => void): () => void
         onError(callback: (error: string) => void): () => void
       }
+    }
+    stockWatcher?: {
+      getState(): Promise<StockWatcherState>
+      search(keyword: string): Promise<StockSearchItem[]>
+      saveHolding(input: StockHoldingInput, id?: string): Promise<StockHolding>
+      removeHolding(id: string): Promise<void>
+      updateSettings(patch: Partial<StockWatcherSettings>): Promise<StockWatcherSettings>
+      start(): Promise<StockWatcherState>
+      stop(): Promise<StockWatcherState>
+      refreshQuotes(): Promise<StockWatcherState>
+      analyzeNow(holdingId: string): Promise<void>
+      sendMessage(holdingId: string, content: string): Promise<void>
+      clearMessages(holdingId: string): Promise<void>
+      markRead(holdingId: string): Promise<void>
+      setActiveHolding(holdingId: string | null): void
+      openExternal(code: string, market: StockMarket): Promise<void>
+      subscribe(callback: (state: StockWatcherState) => void): () => void
+      onFocusHolding(callback: (holdingId: string) => void): () => void
     }
   }
 }

@@ -115,3 +115,31 @@ contextBridge.exposeInMainWorld('llmTools', {
     }
   }
 })
+
+// A股盯盘助手：由主进程后台常驻轮询行情并管理个股独立对话流。
+contextBridge.exposeInMainWorld('stockWatcher', {
+  getState: () => ipcRenderer.invoke('stock-watcher:get-state'),
+  search: (keyword: string) => ipcRenderer.invoke('stock-watcher:search', keyword),
+  saveHolding: (input: unknown, id?: string) => ipcRenderer.invoke('stock-watcher:save-holding', { input, id }),
+  removeHolding: (id: string) => ipcRenderer.invoke('stock-watcher:remove-holding', id),
+  updateSettings: (patch: unknown) => ipcRenderer.invoke('stock-watcher:update-settings', patch),
+  start: () => ipcRenderer.invoke('stock-watcher:start'),
+  stop: () => ipcRenderer.invoke('stock-watcher:stop'),
+  refreshQuotes: () => ipcRenderer.invoke('stock-watcher:refresh-quotes'),
+  analyzeNow: (holdingId: string) => ipcRenderer.invoke('stock-watcher:analyze-now', holdingId),
+  sendMessage: (holdingId: string, content: string) => ipcRenderer.invoke('stock-watcher:send-message', { holdingId, content }),
+  clearMessages: (holdingId: string) => ipcRenderer.invoke('stock-watcher:clear-messages', holdingId),
+  markRead: (holdingId: string) => ipcRenderer.invoke('stock-watcher:mark-read', holdingId),
+  setActiveHolding: (holdingId: string | null) => ipcRenderer.send('stock-watcher:set-active-holding', holdingId),
+  openExternal: (code: string, market: 0 | 1) => ipcRenderer.invoke('stock-watcher:open-external', { code, market }),
+  subscribe: (callback: (state: unknown) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, state: unknown) => callback(state)
+    ipcRenderer.on('stock-watcher:state', listener)
+    return () => ipcRenderer.removeListener('stock-watcher:state', listener)
+  },
+  onFocusHolding: (callback: (holdingId: string) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, holdingId: string) => callback(holdingId)
+    ipcRenderer.on('stock-watcher:focus-holding', listener)
+    return () => ipcRenderer.removeListener('stock-watcher:focus-holding', listener)
+  }
+})
