@@ -8,6 +8,12 @@ import type {
   StockWatcherSettings,
   StockWatcherState
 } from '@localforge/shared/stock-watcher'
+import type {
+  StandReminderSettings,
+  StartShutdownTimerInput,
+  SystemTimersState,
+  SystemTimerToolName
+} from '@localforge/shared/system-timers'
 
 declare global {
   type CleanupTarget = { id: string; path: string }
@@ -71,6 +77,23 @@ declare global {
       openExternal(code: string, market: StockMarket): Promise<void>
       subscribe(callback: (state: StockWatcherState) => void): () => void
       onFocusHolding(callback: (holdingId: string) => void): () => void
+    }
+    systemTimers?: {
+      getState(): Promise<SystemTimersState>
+      startShutdown(input: StartShutdownTimerInput): Promise<SystemTimersState>
+      extendShutdown(minutes: number): Promise<SystemTimersState>
+      cancelShutdown(): Promise<SystemTimersState>
+      updateStandSettings(patch: Partial<StandReminderSettings>): Promise<SystemTimersState>
+      startStand(): Promise<SystemTimersState>
+      stopStand(): Promise<SystemTimersState>
+      pauseStand(): Promise<SystemTimersState>
+      resumeStand(): Promise<SystemTimersState>
+      beginStandRest(): Promise<SystemTimersState>
+      completeStandNow(): Promise<SystemTimersState>
+      snoozeStand(minutes: number): Promise<SystemTimersState>
+      testStandNotification(): Promise<void>
+      subscribe(callback: (state: SystemTimersState) => void): () => void
+      onFocusTool(callback: (tool: SystemTimerToolName) => void): () => void
     }
   }
 }

@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { formatCountdown, SHUTDOWN_ACTION_LABELS, type SystemTimersState } from '@localforge/shared/system-timers'
 import SvgIcon from './components/SvgIcon.vue'
 import ModelManagerDialog from './components/ModelManagerDialog.vue'
 import { initModels } from './use-models'
 
-type ToolCategory = 'all' | 'file' | 'data' | 'agent' | 'design' | 'network'
+type ToolCategory = 'all' | 'file' | 'data' | 'agent' | 'design' | 'network' | 'system'
 const savedCategory = localStorage.getItem('localforge:default-category')
-const initialCategory: ToolCategory = savedCategory === 'file' || savedCategory === 'data' || savedCategory === 'agent' || savedCategory === 'network' || savedCategory === 'design' ? savedCategory : 'all'
+const initialCategory: ToolCategory = savedCategory === 'file' || savedCategory === 'data' || savedCategory === 'agent' || savedCategory === 'network' || savedCategory === 'design' || savedCategory === 'system' ? savedCategory : 'all'
 const savedIndent = Number(localStorage.getItem('localforge:json-indent'))
 const route = useRoute()
 const router = useRouter()
@@ -28,8 +29,13 @@ const categories: Array<{ id: ToolCategory; label: string }> = [
   { id: 'data', label: '数据工具' },
   { id: 'agent', label: '智能体' },
   { id: 'design', label: '设计工具' },
-  { id: 'network', label: '网络工具' }
+  { id: 'network', label: '网络工具' },
+  { id: 'system', label: '系统工具' }
 ]
+const systemTimerState = ref<SystemTimersState | null>(null)
+let unsubscribeTimers: (() => void) | undefined
+const hasActiveTimer = computed(() => Boolean(systemTimerState.value?.shutdown.active || systemTimerState.value?.stand.enabled))
+const openTimerTool = (name: 'shutdown-timer' | 'stand-reminder') => router.push({ name })
 
 const showPortal = (category: ToolCategory) => router.push({ name: 'portal', query: { category } })
 const openMonitor = () => window.hardwareMonitor.openPanel()
@@ -64,8 +70,22 @@ const saveSettings = () => {
 }
 
 watch(() => route.query.category, (category) => {
-  activeCategory.value = category === 'file' || category === 'data' || category === 'agent' || category === 'network' || category === 'design' || category === 'all' ? category : initialCategory
+  activeCategory.value = category === 'file' || category === 'data' || category === 'agent' || category === 'network' || category === 'design' || category === 'system' || category === 'all' ? category : initialCategory
 }, { immediate: true })
+onMounted(async () => {
+  if (!window.systemTimers) return
+  try {
+    systemTimerState.value = await window.systemTimers.getState()
+  } catch {
+    // 忽略状态读取失败
+  }
+  unsubscribeTimers = window.systemTimers.subscribe((next) => {
+    systemTimerState.value = next
+  })
+})
+onUnmounted(() => {
+  unsubscribeTimers?.()
+})
 void refreshLocalIpv4()
 void initModels()
 void window.windowControls.isMaximized().then((value) => { isMaximized.value = value })
@@ -85,8 +105,30 @@ void window.windowControls.isMaximized().then((value) => { isMaximized.value = v
       <aside class="toolbox-sidebar">
         <div class="toolbox-brand"><span>⌘</span><div><p>TOOLS</p><h1>工具分类</h1></div></div>
         <nav aria-label="工具列表">
-          <button v-for="category in categories" :key="category.id" :class="{ active: activeTool === 'portal' && activeCategory === category.id }" @click="showPortal(category.id)"><SvgIcon class="sidebar-icon" :name="category.id === 'all' ? 'dashboard' : category.id === 'file' ? 'folder' : category.id === 'data' ? 'code' : category.id === 'agent' ? 'agent' : category.id === 'design' ? 'palette' : 'globe'" />{{ category.label }}</button>
+          <button v-for="category in categories" :key="category.id" :class="{ active: activeTool === 'portal' && activeCategory === category.id }" @click="showPortal(category.id)"><SvgIcon class="sidebar-icon" :name="category.id === 'all' ? 'dashboard' : category.id === 'file' ? 'folder' : category.id === 'data' ? 'code' : category.id === 'agent' ? 'agent' : category.id === 'design' ? 'palette' : category.id === 'system' ? 'clock' : 'globe'" />{{ category.label }}</button>
         </nav>
+        <section v-if="hasActiveTimer && systemTimerState" class="sidebar-timers" aria-label="后台计时状态">
+          <button
+            v-if="systemTimerState.shutdown.active"
+            type="button"
+            class="sidebar-timer-pill"
+            :class="{ urgent: systemTimerState.shutdown.remainingSec <= 60 }"
+            @click="openTimerTool('shutdown-timer')"
+          >
+            <small>定时{{ SHUTDOWN_ACTION_LABELS[systemTimerState.shutdown.action] }}</small>
+            <strong>{{ formatCountdown(systemTimerState.shutdown.remainingSec) }}</strong>
+          </button>
+          <button
+            v-if="systemTimerState.stand.enabled"
+            type="button"
+            class="sidebar-timer-pill"
+            :class="{ urgent: systemTimerState.stand.phase === 'reminding' }"
+            @click="openTimerTool('stand-reminder')"
+          >
+            <small>{{ systemTimerState.stand.phase === 'reminding' ? '该站立啦' : systemTimerState.stand.phase === 'resting' ? '站立休息' : '站立提醒' }}</small>
+            <strong>{{ systemTimerState.stand.phase === 'reminding' ? '点击查看' : systemTimerState.stand.phase === 'quiet' ? '免打扰' : systemTimerState.stand.phase === 'paused' ? '已暂停' : formatCountdown(systemTimerState.stand.remainingSec) }}</strong>
+          </button>
+        </section>
         <section class="sidebar-local-ip" aria-label="本机 IPv4 地址">
           <div><small>局域网 IPv4</small><strong v-for="item in localIpv4.lan" :key="`lan-${item.name}-${item.address}`" :title="`${item.name} · 点击复制`" @click="copyLocalIpv4(item.address)">{{ item.address }}</strong><span v-if="!localIpv4.lan.length">{{ localIpv4Message }}</span></div>
           <div><small>网线 IPv4</small><strong v-for="item in localIpv4.wired" :key="`wired-${item.name}-${item.address}`" :title="`${item.name} · 点击复制`" @click="copyLocalIpv4(item.address)">{{ item.address }}</strong><span v-if="!localIpv4.wired.length">未连接网线</span></div>

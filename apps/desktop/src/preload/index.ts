@@ -147,3 +147,30 @@ contextBridge.exposeInMainWorld('stockWatcher', {
     return () => ipcRenderer.removeListener('stock-watcher:focus-holding', listener)
   }
 })
+
+// 定时关机与站立提醒：由主进程后台常驻计时并通过桌面通知与托盘联动。
+contextBridge.exposeInMainWorld('systemTimers', {
+  getState: () => ipcRenderer.invoke('system-timers:get-state'),
+  startShutdown: (input: unknown) => ipcRenderer.invoke('system-timers:shutdown-start', input),
+  extendShutdown: (minutes: number) => ipcRenderer.invoke('system-timers:shutdown-extend', minutes),
+  cancelShutdown: () => ipcRenderer.invoke('system-timers:shutdown-cancel'),
+  updateStandSettings: (patch: unknown) => ipcRenderer.invoke('system-timers:stand-update-settings', patch),
+  startStand: () => ipcRenderer.invoke('system-timers:stand-start'),
+  stopStand: () => ipcRenderer.invoke('system-timers:stand-stop'),
+  pauseStand: () => ipcRenderer.invoke('system-timers:stand-pause'),
+  resumeStand: () => ipcRenderer.invoke('system-timers:stand-resume'),
+  beginStandRest: () => ipcRenderer.invoke('system-timers:stand-begin-rest'),
+  completeStandNow: () => ipcRenderer.invoke('system-timers:stand-complete'),
+  snoozeStand: (minutes: number) => ipcRenderer.invoke('system-timers:stand-snooze', minutes),
+  testStandNotification: () => ipcRenderer.invoke('system-timers:stand-test-notification'),
+  subscribe: (callback: (state: unknown) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, state: unknown) => callback(state)
+    ipcRenderer.on('system-timers:state', listener)
+    return () => ipcRenderer.removeListener('system-timers:state', listener)
+  },
+  onFocusTool: (callback: (tool: string) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, tool: string) => callback(tool)
+    ipcRenderer.on('system-timers:focus-tool', listener)
+    return () => ipcRenderer.removeListener('system-timers:focus-tool', listener)
+  }
+})

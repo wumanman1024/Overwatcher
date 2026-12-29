@@ -26,6 +26,8 @@ import { registerLlmIpc } from './llm-bridge'
 import { deleteModel, listModels, saveModel, setDefaultModel } from './model-store'
 import { StockWatcherEngine } from './stock-watcher/watcher-engine'
 import { buildEastMoneyDetailUrl, type StockHoldingInput, type StockMarket, type StockWatcherSettings } from '@localforge/shared/stock-watcher'
+import { SystemTimersEngine } from './system-timers/timers-engine'
+import type { StandReminderSettings, StartShutdownTimerInput } from '@localforge/shared/system-timers'
 
 configureWindowsPowerShellEnvironment()
 installMainErrorLogging()
@@ -995,23 +997,99 @@ app.whenReady().then(() => {
     await shell.openExternal(buildEastMoneyDetailUrl(code, normalizedMarket))
   })
 
+  const focusSystemTimerTool = (tool: 'shutdown-timer' | 'stand-reminder'): void => {
+    openToolbox()
+    const sendFocus = () => {
+      if (toolboxWindow && !toolboxWindow.isDestroyed()) {
+        toolboxWindow.webContents.send('system-timers:focus-tool', tool)
+      }
+    }
+    if (toolboxWindow?.webContents.isLoading()) {
+      toolboxWindow.webContents.once('did-finish-load', sendFocus)
+    } else {
+      sendFocus()
+    }
+  }
+
+  let refreshTrayMenu: () => void = () => {}
+  const systemTimers = new SystemTimersEngine({
+    onStateChange: (state) => {
+      if (toolboxWindow && !toolboxWindow.isDestroyed()) {
+        toolboxWindow.webContents.send('system-timers:state', state)
+      }
+    },
+    onTraySummaryChange: () => {
+      refreshTrayMenu()
+    },
+    onNotificationClick: (tool) => {
+      focusSystemTimerTool(tool)
+    },
+    getNotificationIcon: () => applicationIconPath()
+  })
+
+  ipcMain.handle('system-timers:get-state', () => systemTimers.getState())
+  ipcMain.handle('system-timers:shutdown-start', (_event, payload: unknown) => {
+    if (!payload || typeof payload !== 'object') throw new Error('定时关机参数无效')
+    return systemTimers.startShutdown(payload as StartShutdownTimerInput)
+  })
+  ipcMain.handle('system-timers:shutdown-extend', (_event, minutes: unknown) =>
+    systemTimers.extendShutdown(Number(minutes))
+  )
+  ipcMain.handle('system-timers:shutdown-cancel', () => systemTimers.cancelShutdown())
+  ipcMain.handle('system-timers:stand-update-settings', (_event, patch: unknown) =>
+    systemTimers.updateStandSettings((patch && typeof patch === 'object' ? patch : {}) as Partial<StandReminderSettings>)
+  )
+  ipcMain.handle('system-timers:stand-start', () => systemTimers.startStandReminder())
+  ipcMain.handle('system-timers:stand-stop', () => systemTimers.stopStandReminder())
+  ipcMain.handle('system-timers:stand-pause', () => systemTimers.pauseStandReminder())
+  ipcMain.handle('system-timers:stand-resume', () => systemTimers.resumeStandReminder())
+  ipcMain.handle('system-timers:stand-begin-rest', () => systemTimers.beginStandRest())
+  ipcMain.handle('system-timers:stand-complete', () => systemTimers.completeStandNow())
+  ipcMain.handle('system-timers:stand-snooze', (_event, minutes: unknown) =>
+    systemTimers.snoozeStandReminder(Number(minutes))
+  )
+  ipcMain.handle('system-timers:stand-test-notification', () => {
+    systemTimers.sendTestStandNotification()
+  })
+
   app.on('before-quit', () => {
     stockWatcher.dispose()
+    systemTimers.dispose()
   })
 
   tray = new Tray(nativeImage.createFromPath(trayIconPath()).resize({ width: 32, height: 32 }))
   tray.setToolTip('LocalForge · 开发者工具箱')
   const updateTray = (): void => {
+    const timerSummary = systemTimers.getTraySummary()
+    const timerState = systemTimers.getState()
+    const timerItems: Electron.MenuItemConstructorOptions[] = []
+    if (timerSummary.shutdownLabel) {
+      timerItems.push({ label: timerSummary.shutdownLabel, click: () => focusSystemTimerTool('shutdown-timer') })
+      timerItems.push({ label: '取消定时关机', click: () => { systemTimers.cancelShutdown() } })
+    }
+    if (timerSummary.standLabel) {
+      timerItems.push({ label: timerSummary.standLabel, click: () => focusSystemTimerTool('stand-reminder') })
+      if (timerState.stand.phase === 'reminding') {
+        timerItems.push({ label: '已完成站立（重置计时）', click: () => { systemTimers.completeStandNow() } })
+        timerItems.push({ label: '站立提醒延后 5 分钟', click: () => { systemTimers.snoozeStandReminder(5) } })
+      } else if (timerState.stand.phase === 'paused') {
+        timerItems.push({ label: '恢复站立提醒', click: () => { systemTimers.resumeStandReminder() } })
+      } else if (timerState.stand.phase === 'working') {
+        timerItems.push({ label: '暂停站立提醒', click: () => { systemTimers.pauseStandReminder() } })
+      }
+    }
     tray?.setContextMenu(Menu.buildFromTemplate([
       { label: '打开 LocalForge', click: openToolbox },
       { label: '打开监控中心', click: openPanel },
       { label: '打开趋势分析', click: openTrend },
+      ...(timerItems.length ? [{ type: 'separator' as const }, ...timerItems] : []),
       { type: 'separator' },
       { label: window.isVisible() ? '隐藏悬浮窗' : '显示悬浮窗', click: () => { window.isVisible() ? window.hide() : window.show(); updateTray() } },
       { type: 'separator' },
       { label: '退出', click: () => app.quit() }
     ]))
   }
+  refreshTrayMenu = updateTray
   tray.on('click', openToolbox)
   tray.on('double-click', openToolbox)
   updateTray()

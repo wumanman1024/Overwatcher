@@ -931,3 +931,13 @@ h1, h2, p { margin: 0; }
 .agent-chat-composer-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .agent-chat-composer-tools button { padding: 6px 9px; font-size: 11px; }
 .agent-chat-hint { color: #89978e; font-size: 11px; }
+
+/* 侧边栏后台计时状态 */
+.sidebar-timers { display: grid; gap: 6px; margin-top: 10px; padding: 8px 4px 0; border-top: 1px solid #e2e7e4; }
+.sidebar-timer-pill { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; padding: 7px 9px; border: 1px solid #cfe4d6; border-radius: 6px; background: #eef9f2; color: #196b40; font: 700 11px/1.2 inherit; cursor: pointer; text-align: left; }
+.sidebar-timer-pill:hover { border-color: #7cc99c; background: #e3f5ea; }
+.sidebar-timer-pill small { color: #4a6b58; font-size: 10px; font-weight: 700; }
+.sidebar-timer-pill strong { font-size: 11px; font-variant-numeric: tabular-nums; }
+.sidebar-timer-pill.urgent { border-color: #f0b37e; background: #fff3e6; color: #bd4f0c; }
+.sidebar-timer-pill.urgent small { color: #9c4a16; }
+@media (max-width: 760px) { .sidebar-timers { display: none; } }

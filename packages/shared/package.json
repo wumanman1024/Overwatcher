@@ -27,6 +27,10 @@
     "./stock-watcher": {
       "types": "./dist/stock-watcher.d.ts",
       "import": "./dist/stock-watcher.js"
+    },
+    "./system-timers": {
+      "types": "./dist/system-timers.d.ts",
+      "import": "./dist/system-timers.js"
     }
   },
   "scripts": { "build": "tsc -p tsconfig.build.json" },
