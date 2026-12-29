@@ -10,5 +10,23 @@ import './styles.css'
 
 const surface = new URLSearchParams(location.search).get('surface')
 const vueApp = createApp(surface === 'status' ? StatusBar : surface === 'trend' ? TrendPage : surface === 'screen-color-picker' ? ScreenColorPicker : App)
-if (surface === 'toolbox') vueApp.use(router)
+if (surface === 'toolbox') {
+  vueApp.use(router)
+  // Windows Electron 无边框窗口及内嵌跨域 iframe 场景下，确保点击输入控件时始终夺回焦点。
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      const target = event.target as HTMLElement | null
+      const control = target?.closest('input, textarea, select') as HTMLElement | null
+      if (!control || (control as HTMLInputElement).disabled) return
+      if (document.activeElement !== control) {
+        window.focus()
+        setTimeout(() => {
+          if (document.activeElement !== control) control.focus()
+        }, 0)
+      }
+    },
+    true
+  )
+}
 vueApp.mount('#app')

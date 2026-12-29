@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import ToolboxPage from '../ToolboxPage.vue'
+import { confirmAction } from '../confirm-dialog'
 import { applyButtons, collectPages, normalizeActions, planButtons, summarizePlans, ALL_BUTTON_ACTIONS, BUTTON_ACTION_GROUPS, DEFAULT_BUTTON_ACTIONS, type ButtonScope } from '../menu-sql/buttons'
 import { BUTTON_PRESET_KEY, DRAFT_OPTIONS_KEY, DRAFT_SOURCE_KEY, DRAFT_STORAGE_KEY, FLAG_LABELS, MENU_ICONS, MENU_TYPE_LABEL } from '../menu-sql/constants'
 import { buildTree, buildUserPrompt, SYSTEM_PROMPT } from '../menu-sql/llm'
@@ -78,11 +79,11 @@ function addSourceRow(index?: number, child = false) {
   void focusSourceRow(row.id)
 }
 
-function removeSourceRow(index: number) {
+async function removeSourceRow(index: number) {
   const row = sourceRows.value[index]
   let end = index + 1
   while (end < sourceRows.value.length && sourceRows.value[end].depth > row.depth) end++
-  if (end > index + 1 && !window.confirm(`删除「${row.name || '未命名菜单'}」及其 ${end - index - 1} 个下级菜单？`)) return
+  if (end > index + 1 && !(await confirmAction(`删除「${row.name || '未命名菜单'}」及其 ${end - index - 1} 个下级菜单？`))) return
   sourceRows.value.splice(index, end - index)
 }
 const generating = ref(false)
@@ -103,7 +104,7 @@ async function generate() {
   if (!window.llmTools) { message.value = 'AI 组件未加载，请重启应用。'; return }
   const config = activeModel.value
   if (!config) { message.value = '尚未配置模型，请先点左下角「模型管理」添加。'; return }
-  if (hasTree.value && JSON.stringify(menuTree.value) !== lastGeneratedJson && !window.confirm('微调区里的改动会被生成结果覆盖，继续吗？')) return
+  if (hasTree.value && JSON.stringify(menuTree.value) !== lastGeneratedJson && !(await confirmAction('微调区里的改动会被生成结果覆盖，继续吗？'))) return
 
   const lines = parsedLines.value.map((line) => ({ ...line }))
   const messages: Array<{ role: 'system' | 'user'; content: string }> = [
@@ -146,9 +147,9 @@ async function generate() {
 }
 
 /** 离线兜底：不调模型，纯英文树也能直接规范化生成；中文名会落占位标识并在微调区提示修正。 */
-function generateOffline() {
+async function generateOffline() {
   if (!hasSource.value) { message.value = '先粘贴菜单树再生成。'; return }
-  if (hasTree.value && JSON.stringify(menuTree.value) !== lastGeneratedJson && !window.confirm('微调区里的改动会被生成结果覆盖，继续吗？')) return
+  if (hasTree.value && JSON.stringify(menuTree.value) !== lastGeneratedJson && !(await confirmAction('微调区里的改动会被生成结果覆盖，继续吗？'))) return
   const outcome = buildTree(parsedLines.value, JSON.stringify({ nodes: [] }))
   menuTree.value = outcome.tree
   selectedId.value = outcome.tree[0]?.localId ?? ''
@@ -231,11 +232,11 @@ function ancestorPath(node: MenuNode): string {
   return [...location.parents.map((parent) => parent.path), node.path].filter(Boolean).join('/')
 }
 
-const removeSelected = () => {
+const removeSelected = async () => {
   const target = selected.value
   if (!target) return
   const descendants = countDescendants(target)
-  if (!window.confirm(`删除「${target.menuName || '（未命名）'}」${descendants ? `及其 ${descendants} 个子节点` : ''}？`)) return
+  if (!(await confirmAction(`删除「${target.menuName || '（未命名）'}」${descendants ? `及其 ${descendants} 个子节点` : ''}？`))) return
   menuTree.value = removeNode(menuTree.value, target.localId)
   selectedId.value = ''
   message.value = `已删除「${target.menuName || '（未命名）'}」。`
@@ -318,17 +319,17 @@ const sample = (): MenuNode[] => [
   ] })
 ]
 
-const loadSample = () => {
-  if (hasTree.value && !window.confirm('载入示例会替换当前编辑内容，继续吗？')) return
+const loadSample = async () => {
+  if (hasTree.value && !(await confirmAction('载入示例会替换当前编辑内容，继续吗？'))) return
   menuTree.value = sample()
   selectedId.value = menuTree.value[0].children[0].localId
   collapsed.value = new Set()
   message.value = '已载入示例：系统管理（目录）→ 岗位管理（菜单）→ 查询/新增/删除（按钮）。'
 }
 
-const clearAll = () => {
+const clearAll = async () => {
   const hadAnything = hasTree.value || !!sourceText.value || sourceRows.value.length > 0
-  if (hadAnything && !window.confirm('清空粘贴的菜单树与已生成的节点？')) return
+  if (hadAnything && !(await confirmAction('清空粘贴的菜单树与已生成的节点？'))) return
   menuTree.value = []
   sourceText.value = ''
   sourceRows.value = []

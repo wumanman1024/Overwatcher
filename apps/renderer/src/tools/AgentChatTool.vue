@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ToolboxPage from '../ToolboxPage.vue'
+import { confirmAction } from '../confirm-dialog'
 import { useModels } from '../use-models'
 import { parseReasoningEfforts } from '@localforge/shared/model-config'
 import type { LlmChatRequest } from '@localforge/shared/model-config'
@@ -144,9 +145,9 @@ function onComposerKeydown(event: KeyboardEvent) {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); send() }
 }
 
-function clearConversation() {
+async function clearConversation() {
   if (!entries.value.length || busy.value) return
-  if (!window.confirm('清空当前聊天记录？此操作无法撤销。')) return
+  if (!(await confirmAction('清空当前聊天记录？此操作无法撤销。', '清空对话'))) return
   entries.value = []
   notice.value = ''
 }

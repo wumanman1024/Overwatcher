@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import ToolboxPage from '../ToolboxPage.vue'
+import { confirmAction } from '../confirm-dialog'
 import { useModels } from '../use-models'
 import { parseStockAdviceMarkdown } from './stock-markdown'
 import {
@@ -359,7 +360,7 @@ function onComposerKeydown(event: KeyboardEvent) {
 
 async function clearSelectedMessages() {
   if (!window.stockWatcher || !selectedHolding.value || !selectedMessages.value.length || selectedBusy.value) return
-  if (!window.confirm(`清空「${selectedHolding.value.name}」的对话记录？此操作无法撤销。`)) return
+  if (!(await confirmAction(`清空「${selectedHolding.value.name}」的对话记录？此操作无法撤销。`, '清空对话'))) return
   await window.stockWatcher.clearMessages(selectedHolding.value.id)
 }
 
@@ -503,7 +504,7 @@ async function toggleHoldingEnabled(holding: StockHolding) {
 
 async function deleteHolding(holding: StockHolding) {
   if (!window.stockWatcher) return
-  if (!window.confirm(`确定移除「${holding.name}（${holding.code}）」及其全部对话记录？`)) return
+  if (!(await confirmAction(`确定移除「${holding.name}（${holding.code}）」及其全部对话记录？`, '移除持仓'))) return
   await window.stockWatcher.removeHolding(holding.id)
   ElMessage.success('已移除持仓')
 }

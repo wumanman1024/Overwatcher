@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { confirmAction } from '../confirm-dialog'
 import { DEFAULT_REASONING_EFFORT, parseReasoningEfforts, validateModelInput } from '@localforge/shared/model-config'
 import type { ModelConfig, ModelConfigInput } from '@localforge/shared/model-config'
 import { useModels } from '../use-models'
@@ -79,7 +80,7 @@ const save = async () => {
 }
 
 const drop = async (model: ModelConfig) => {
-  if (!window.confirm(`删除模型「${model.name}」？`)) return
+  if (!(await confirmAction(`删除模型「${model.name}」？`, '删除模型'))) return
   const ok = await run(() => remove(model.id), `已删除「${model.name}」。`)
   if (ok && editingId.value === model.id) startCreate()
 }

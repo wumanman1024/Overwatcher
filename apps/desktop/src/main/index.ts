@@ -375,7 +375,14 @@ function createToolboxWindow(): BrowserWindow {
       nodeIntegration: false
     }
   })
-  window.once('ready-to-show', () => window.show())
+  window.once('ready-to-show', () => {
+    window.show()
+    window.focus()
+    window.webContents.focus()
+  })
+  window.on('focus', () => {
+    if (!window.isDestroyed()) window.webContents.focus()
+  })
   if (process.env.ELECTRON_RENDERER_URL) void window.loadURL(`${process.env.ELECTRON_RENDERER_URL}?surface=toolbox`)
   else void window.loadFile(join(__dirname, '../renderer/index.html'), { query: { surface: 'toolbox' } })
   return window
@@ -457,7 +464,14 @@ function createStatusWindow(): BrowserWindow {
   const workArea = screen.getPrimaryDisplay().workArea
   const window = new BrowserWindow({ width: 520, height: 28, x: workArea.x + Math.round((workArea.width - 520) / 2), y: workArea.y + workArea.height - 34, show: false, frame: false, transparent: true, alwaysOnTop: true, skipTaskbar: true, webPreferences: { preload: join(__dirname, '../preload/index.cjs'), contextIsolation: true, nodeIntegration: false } })
   window.setIgnoreMouseEvents(true)
-  window.once('ready-to-show', () => window.show())
+  window.once('ready-to-show', () => {
+    window.show()
+    window.focus()
+    window.webContents.focus()
+  })
+  window.on('focus', () => {
+    if (!window.isDestroyed()) window.webContents.focus()
+  })
   if (process.env.ELECTRON_RENDERER_URL) void window.loadURL(`${process.env.ELECTRON_RENDERER_URL}?surface=status`)
   else void window.loadFile(join(__dirname, '../renderer/index.html'), { query: { surface: 'status' } })
   return window

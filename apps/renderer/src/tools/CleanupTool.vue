@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ToolboxPage from '../ToolboxPage.vue'
+import { confirmAction } from '../confirm-dialog'
 const router = useRouter()
 const rootPath = ref('')
 const directoryName = ref('node_modules')
@@ -32,7 +33,7 @@ const scan = async () => {
 const toggleAll = () => { selectedIds.value = allSelected.value ? [] : targets.value.map((target) => target.id) }
 const deleteSelected = async () => {
   if (!selectedIds.value.length) { cleanupMessage.value = '请至少选择一个目录。'; return }
-  if (!window.confirm(`即将永久删除 ${selectedIds.value.length} 个“${directoryName.value.trim()}”目录。此操作不可撤销，是否继续？`)) return
+  if (!(await confirmAction(`即将永久删除 ${selectedIds.value.length} 个“${directoryName.value.trim()}”目录。此操作不可撤销，是否继续？`, '永久删除目录'))) return
   scanState.value = 'deleting'
   try {
     deleteResults.value = await window.developerTools.deleteDirectories(selectedIds.value)
