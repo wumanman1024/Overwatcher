@@ -707,7 +707,7 @@ function triggerBadgeClass(type: string): string {
               <div class="sw-card-ops" @click.stop>
                 <button type="button" @click="toggleHoldingEnabled(holding)">{{ holding.enabled ? '静默' : '启用' }}</button>
                 <button type="button" @click="openEditDialog(holding)">编辑</button>
-                <button type="button" class="danger" @click="deleteHolding(holding)">删除</button>
+                <button type="button" class="sw-btn-danger" @click="deleteHolding(holding)">删除</button>
               </div>
             </div>
           </article>
@@ -1536,8 +1536,16 @@ button.primary {
   cursor: pointer;
 }
 
-.sw-card-ops button.danger {
+.sw-card-ops button.sw-btn-danger {
+  border-color: #fca5a5;
+  background: #fef2f2;
   color: #dc2626;
+}
+
+.sw-card-ops button.sw-btn-danger:hover {
+  border-color: #ef4444;
+  background: #fee2e2;
+  color: #b91c1c;
 }
 
 .sw-chart-panel {
