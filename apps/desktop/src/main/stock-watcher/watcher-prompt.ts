@@ -314,7 +314,7 @@ export function buildSingleStockContextText(
     lines.push(
       `实时行情：现价 ${p(quote.price)}（${sign(quote.changePercent)}${quote.changePercent.toFixed(2)}%，${sign(quote.change)}${p(quote.change)}），今开 ${p(quote.open)}，最高 ${p(quote.high)}，最低 ${p(quote.low)}，昨收 ${p(quote.prevClose)}`,
       `量能：成交额 ${formatAmount(quote.amount)}，换手率 ${quote.turnoverRate.toFixed(2)}%`,
-      `持仓盈亏：浮盈亏 ${sign(metrics.profit)}${metrics.profit.toFixed(2)} 元（${sign(metrics.profitPercent)}${metrics.profitPercent.toFixed(2)}%），当日盈亏 ${sign(metrics.todayProfit)}${metrics.todayProfit.toFixed(2)} 元，当前市值 ${metrics.marketValue.toFixed(2)} 元`
+      `持仓盈亏：${metrics.profit < 0 ? '浮亏' : '浮盈'} ${sign(metrics.profit)}${metrics.profit.toFixed(2)} 元（${sign(metrics.profitPercent)}${metrics.profitPercent.toFixed(2)}%），当日${metrics.todayProfit < 0 ? '亏损' : '盈利'} ${sign(metrics.todayProfit)}${metrics.todayProfit.toFixed(2)} 元，当前市值 ${metrics.marketValue.toFixed(2)} 元`
     )
     const speedParts: string[] = []
     if (typeof quote.thirtySecChangePercent === 'number') {

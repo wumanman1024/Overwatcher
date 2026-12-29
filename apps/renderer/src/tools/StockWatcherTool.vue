@@ -759,7 +759,7 @@ function triggerBadgeClass(type: string): string {
               <div v-if="selectedMetrics" class="sw-chat-sub">
                 <span>持仓 {{ selectedHolding.quantity }} 股（可卖 {{ selectedAvailableSell }}）· 成本 {{ selectedHolding.costPrice }}</span>
                 <span :class="priceClass(selectedMetrics.profit)">
-                  浮盈 {{ fmtSigned(selectedMetrics.profit, 2) }} ({{ fmtSigned(selectedMetrics.profitPercent, 2, '%') }})
+                  {{ selectedMetrics.profit < 0 ? '浮亏' : '浮盈' }} {{ fmtSigned(selectedMetrics.profit, 2) }} ({{ fmtSigned(selectedMetrics.profitPercent, 2, '%') }})
                 </span>
                 <span v-if="selectedQuote?.orderBook?.sectorName">板块 {{ selectedQuote.orderBook.sectorName }}</span>
                 <span v-if="typeof selectedQuote?.orderBook?.mainNetInflow === 'number'" :class="priceClass(selectedQuote.orderBook.mainNetInflow)">
@@ -835,7 +835,7 @@ function triggerBadgeClass(type: string): string {
                   <div v-if="msg.quoteSummary && msg.role === 'assistant'" class="sw-quote-strip">
                     <span>当时现价 {{ msg.quoteSummary.price }}</span>
                     <span :class="priceClass(msg.quoteSummary.changePercent)">当日 {{ fmtSigned(msg.quoteSummary.changePercent, 2, '%') }}</span>
-                    <span :class="priceClass(msg.quoteSummary.profitPercent)">浮盈 {{ fmtSigned(msg.quoteSummary.profitPercent, 2, '%') }}</span>
+                    <span :class="priceClass(msg.quoteSummary.profitPercent)">{{ msg.quoteSummary.profitPercent < 0 ? '浮亏' : '浮盈' }} {{ fmtSigned(msg.quoteSummary.profitPercent, 2, '%') }}</span>
                     <span v-if="typeof msg.quoteSummary.oneMinuteChangePercent === 'number'" :class="priceClass(msg.quoteSummary.oneMinuteChangePercent)">
                       1分钟 {{ fmtSigned(msg.quoteSummary.oneMinuteChangePercent, 2, '%') }}
                     </span>
