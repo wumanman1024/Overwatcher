@@ -927,6 +927,35 @@ app.whenReady().then(() => {
     if (typeof holdingId !== 'string' || !holdingId) throw new Error('请选择要分析的持仓')
     return stockWatcher.analyzeNow(holdingId)
   })
+  ipcMain.handle('stock-watcher:start-replay', (_event, holdingId: unknown) => {
+    if (typeof holdingId !== 'string' || !holdingId) throw new Error('请选择要回放测试的持仓')
+    return stockWatcher.startReplay(holdingId)
+  })
+  ipcMain.handle('stock-watcher:stop-replay', (_event, holdingId: unknown) => {
+    if (typeof holdingId !== 'string' || !holdingId) return
+    stockWatcher.stopReplay(holdingId)
+  })
+  ipcMain.handle('stock-watcher:record-trade', (_event, payload: unknown) => {
+    const { holdingId, side, price, quantity, note } = (payload ?? {}) as {
+      holdingId?: unknown
+      side?: unknown
+      price?: unknown
+      quantity?: unknown
+      note?: unknown
+    }
+    if (typeof holdingId !== 'string' || !holdingId) throw new Error('请选择持仓')
+    if (side !== 'buy' && side !== 'sell') throw new Error('交易方向无效')
+    return stockWatcher.recordTrade(holdingId, {
+      side,
+      price: Number(price),
+      quantity: Number(quantity),
+      note: typeof note === 'string' ? note : undefined
+    })
+  })
+  ipcMain.handle('stock-watcher:generate-review', (_event, holdingId: unknown) => {
+    if (typeof holdingId !== 'string' || !holdingId) throw new Error('请选择要复盘的持仓')
+    return stockWatcher.generateDailyReview(holdingId)
+  })
   ipcMain.handle('stock-watcher:send-message', (_event, payload: unknown) => {
     const { holdingId, content } = (payload ?? {}) as { holdingId?: unknown; content?: unknown }
     if (typeof holdingId !== 'string' || !holdingId) throw new Error('请选择要对话的持仓')

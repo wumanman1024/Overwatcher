@@ -5,17 +5,22 @@ import {
   DEFAULT_STOCK_WATCHER_SETTINGS,
   sanitizeWatcherSettings,
   type StockHolding,
+  type StockReviewPlan,
+  type StockTradeRecord,
   type StockWatcherSettings,
   type WatcherChatMessage
 } from '@localforge/shared/stock-watcher'
 
 const MAX_MESSAGES_PER_HOLDING = 100
+const MAX_TRADES_PER_HOLDING = 100
 
 export interface PersistedWatcherData {
   holdings: StockHolding[]
   settings: StockWatcherSettings
   messagesByHolding: Record<string, WatcherChatMessage[]>
   unreadByHolding: Record<string, number>
+  tradesByHolding: Record<string, StockTradeRecord[]>
+  reviewByHolding: Record<string, StockReviewPlan>
 }
 
 function storePath(): string {
@@ -27,7 +32,9 @@ export function loadWatcherData(): PersistedWatcherData {
     holdings: [],
     settings: { ...DEFAULT_STOCK_WATCHER_SETTINGS },
     messagesByHolding: {},
-    unreadByHolding: {}
+    unreadByHolding: {},
+    tradesByHolding: {},
+    reviewByHolding: {}
   }
   try {
     const raw = readFileSync(storePath(), 'utf-8')
@@ -51,11 +58,29 @@ export function loadWatcherData(): PersistedWatcherData {
         }
       }
     }
+    const tradesByHolding: Record<string, StockTradeRecord[]> = {}
+    if (parsed.tradesByHolding && typeof parsed.tradesByHolding === 'object') {
+      for (const [id, list] of Object.entries(parsed.tradesByHolding)) {
+        if (validIds.has(id) && Array.isArray(list)) {
+          tradesByHolding[id] = list.slice(-MAX_TRADES_PER_HOLDING)
+        }
+      }
+    }
+    const reviewByHolding: Record<string, StockReviewPlan> = {}
+    if (parsed.reviewByHolding && typeof parsed.reviewByHolding === 'object') {
+      for (const [id, plan] of Object.entries(parsed.reviewByHolding)) {
+        if (validIds.has(id) && plan && typeof plan === 'object' && typeof plan.content === 'string') {
+          reviewByHolding[id] = plan
+        }
+      }
+    }
     return {
       holdings,
       settings: sanitizeWatcherSettings(parsed.settings),
       messagesByHolding,
-      unreadByHolding
+      unreadByHolding,
+      tradesByHolding,
+      reviewByHolding
     }
   } catch {
     return empty
@@ -69,11 +94,17 @@ export function saveWatcherData(data: PersistedWatcherData): void {
   for (const [id, list] of Object.entries(data.messagesByHolding)) {
     trimmedMessages[id] = list.slice(-MAX_MESSAGES_PER_HOLDING)
   }
+  const trimmedTrades: Record<string, StockTradeRecord[]> = {}
+  for (const [id, list] of Object.entries(data.tradesByHolding)) {
+    trimmedTrades[id] = list.slice(-MAX_TRADES_PER_HOLDING)
+  }
   const snapshot: PersistedWatcherData = {
     holdings: data.holdings,
     settings: data.settings,
     messagesByHolding: trimmedMessages,
-    unreadByHolding: data.unreadByHolding
+    unreadByHolding: data.unreadByHolding,
+    tradesByHolding: trimmedTrades,
+    reviewByHolding: data.reviewByHolding
   }
   writeFileSync(target, JSON.stringify(snapshot, null, 2), 'utf-8')
 }

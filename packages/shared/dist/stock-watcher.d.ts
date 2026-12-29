@@ -6,6 +6,8 @@ export interface StockHolding {
     market: StockMarket;
     costPrice: number;
     quantity: number;
+    availableQuantity?: number;
+    availableDate?: string;
     takeProfitPrice?: number;
     stopLossPrice?: number;
     minuteChangeThreshold?: number;
@@ -34,6 +36,61 @@ export interface StockTrendPoint {
     avgPrice: number;
     volume: number;
 }
+export interface StockDailyBar {
+    date: string;
+    open: number;
+    close: number;
+    high: number;
+    low: number;
+    volume: number;
+    amount: number;
+    changePercent: number;
+    turnoverRate: number;
+}
+export interface MarketIndexQuote {
+    code: string;
+    name: string;
+    price: number;
+    changePercent: number;
+    updatedAt: number;
+}
+export interface OrderBookLevel {
+    price: number;
+    volume: number;
+}
+export interface StockOrderBook {
+    sectorName?: string;
+    outerVolume: number;
+    innerVolume: number;
+    bidAskRatio?: number;
+    bidAskDiff?: number;
+    mainNetInflow?: number;
+    superLargeNetInflow?: number;
+    largeNetInflow?: number;
+    bids: OrderBookLevel[];
+    asks: OrderBookLevel[];
+    updatedAt: number;
+}
+export interface StockAnnouncement {
+    title: string;
+    date: string;
+}
+export interface StockTradeRecord {
+    id: string;
+    holdingId: string;
+    side: 'buy' | 'sell';
+    price: number;
+    quantity: number;
+    note?: string;
+    tradeDate: string;
+    createdAt: number;
+}
+export interface StockReviewPlan {
+    holdingId: string;
+    tradeDate: string;
+    content: string;
+    createdAt: number;
+}
 export interface StockQuote {
     code: string;
     name: string;
@@ -52,6 +109,10 @@ export interface StockQuote {
     suspended: boolean;
     updatedAt: number;
     recentTrends?: StockTrendPoint[];
+    recentDailyBars?: StockDailyBar[];
+    orderBook?: StockOrderBook;
+    announcements?: StockAnnouncement[];
+    thirtySecChangePercent?: number;
     oneMinuteChangePercent?: number;
     fiveMinuteChangePercent?: number;
 }
@@ -61,7 +122,21 @@ export interface StockSearchItem {
     market: StockMarket;
     marketLabel: string;
 }
-export type WatcherTriggerType = 'take-profit' | 'stop-loss' | 'minute-surge' | 'minute-drop' | 'daily-surge' | 'daily-drop' | 'periodic' | 'manual' | 'user';
+export type WatcherTriggerType = 'take-profit' | 'stop-loss' | 'minute-surge' | 'minute-drop' | 'daily-surge' | 'daily-drop' | 'breakout-high' | 'breakdown-low' | 'cross-vwap-up' | 'cross-vwap-down' | 'volume-spike' | 'periodic' | 'replay' | 'review' | 'manual' | 'user';
+export interface HoldingLiveStatus {
+    checkedAt: number;
+    price: number;
+    changePercent: number;
+    thirtySecChangePercent?: number;
+    summary: string;
+    isKeyMoment: boolean;
+}
+export interface ReplayProgress {
+    running: boolean;
+    step: number;
+    total: number;
+    currentTime: string;
+}
 export interface WatcherQuoteSummary {
     price: number;
     changePercent: number;
@@ -76,17 +151,19 @@ export interface WatcherChatMessage {
     triggerType: WatcherTriggerType;
     triggerLabel?: string;
     quoteSummary?: WatcherQuoteSummary;
+    compact?: boolean;
     state: 'complete' | 'pending' | 'failed';
     createdAt: number;
 }
 export interface StockWatcherSettings {
     pollIntervalSec: number;
-    periodicReportMin: number;
+    periodicReportSec: number;
     minuteChangeThreshold: number;
     dailyChangeThreshold: number;
     cooldownMin: number;
     onlyTradingHours: boolean;
     desktopNotify: boolean;
+    antiChatter: boolean;
     modelId: string;
 }
 export interface StockWatcherState {
@@ -94,11 +171,16 @@ export interface StockWatcherState {
     inTradingHours: boolean;
     lastPollAt?: number;
     lastError?: string;
+    marketIndices: MarketIndexQuote[];
     holdings: StockHolding[];
     quotes: Record<string, StockQuote>;
     messagesByHolding: Record<string, WatcherChatMessage[]>;
     unreadByHolding: Record<string, number>;
     busyByHolding: Record<string, boolean>;
+    replayByHolding: Record<string, ReplayProgress>;
+    liveStatusByHolding: Record<string, HoldingLiveStatus>;
+    tradesByHolding: Record<string, StockTradeRecord[]>;
+    reviewByHolding: Record<string, StockReviewPlan>;
     settings: StockWatcherSettings;
 }
 export interface HoldingMetrics {
@@ -121,4 +203,11 @@ export declare function buildEastMoneyDetailUrl(code: string, market: StockMarke
 /** 按北京时间（UTC+8）判断当前是否处于 A 股连续/集合竞价交易时段（周一至周五 09:15-11:30, 13:00-15:00）。 */
 export declare function isAShareTradingTime(now?: Date): boolean;
 export declare function calculateHoldingMetrics(holding: StockHolding, quote?: StockQuote): HoldingMetrics;
-export declare function sanitizeWatcherSettings(raw: Partial<StockWatcherSettings> | undefined | null): StockWatcherSettings;
+export declare function sanitizeWatcherSettings(raw: Partial<StockWatcherSettings & {
+    periodicReportMin?: number;
+}> | undefined | null): StockWatcherSettings;
+export declare function getBeijingDateString(now?: Date): string;
+/** 计算当前交易日可用的 T+1 可卖股数（跨日自动复位为总持仓）。 */
+export declare function getAvailableSellQuantity(holding: StockHolding, todayStr?: string): number;
+/** 按 A 股 T+1 规则记账一笔日内买入/卖出，返回更新后的持仓数量、动态成本与今日可卖股数。 */
+export declare function applyTradeToHolding(holding: StockHolding, side: 'buy' | 'sell', price: number, quantity: number, todayStr?: string): StockHolding;

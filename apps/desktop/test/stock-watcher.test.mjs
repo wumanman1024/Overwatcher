@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  applyTradeToHolding,
   buildEastMoneyChartUrl,
   buildEastMoneyDetailUrl,
   buildEastMoneySecid,
   calculateHoldingMetrics,
+  getAvailableSellQuantity,
   inferEastMoneyMarket,
   isAShareTradingTime,
   normalizeStockCode,
@@ -79,17 +81,52 @@ test('calculateHoldingMetrics computes profit and distances accurately', () => {
   assert.ok(Math.abs(metrics.distanceToTakeProfitPercent - ((18 - 16.5) / 16.5) * 100) < 1e-6)
 })
 
-test('sanitizeWatcherSettings clamps invalid inputs safely', () => {
+test('sanitizeWatcherSettings clamps invalid inputs safely and migrates legacy periodicReportMin', () => {
   const safe = sanitizeWatcherSettings({
     pollIntervalSec: 1,
-    periodicReportMin: -5,
+    periodicReportSec: -5,
     minuteChangeThreshold: 99,
     dailyChangeThreshold: 0,
     cooldownMin: 999
   })
   assert.equal(safe.pollIntervalSec, 15)
-  assert.equal(safe.periodicReportMin, 0)
+  assert.equal(safe.periodicReportSec, 0)
   assert.equal(safe.minuteChangeThreshold, 10)
   assert.equal(safe.dailyChangeThreshold, 1)
   assert.equal(safe.cooldownMin, 60)
+
+  const migrated = sanitizeWatcherSettings({ periodicReportMin: 5 })
+  assert.equal(migrated.periodicReportSec, 300)
+  assert.equal(migrated.antiChatter, true)
+})
+
+test('applyTradeToHolding enforces A-share T+1 available quantity and recalculates cost', () => {
+  const base = {
+    id: 'h1',
+    code: '000678',
+    name: '襄阳轴承',
+    market: 0,
+    costPrice: 15,
+    quantity: 1000,
+    enabled: true,
+    createdAt: 1,
+    updatedAt: 1
+  }
+  const today = '2026-12-29'
+  // 买入 500 股 @ 18 元：总持仓 1500，今日可卖仍为 1000（T+1），均价 (15000+9000)/1500 = 16
+  const afterBuy = applyTradeToHolding(base, 'buy', 18, 500, today)
+  assert.equal(afterBuy.quantity, 1500)
+  assert.equal(afterBuy.costPrice, 16)
+  assert.equal(getAvailableSellQuantity(afterBuy, today), 1000)
+
+  // 卖出 400 股 @ 19 元：总持仓 1100，今日可卖 600
+  const afterSell = applyTradeToHolding(afterBuy, 'sell', 19, 400, today)
+  assert.equal(afterSell.quantity, 1100)
+  assert.equal(getAvailableSellQuantity(afterSell, today), 600)
+
+  // 超过今日可卖 600 股应报错
+  assert.throws(() => applyTradeToHolding(afterSell, 'sell', 19, 700, today), /今日可卖股数不足/)
+
+  // 次日自动复位可卖股数为总持仓 1100
+  assert.equal(getAvailableSellQuantity(afterSell, '2026-12-30'), 1100)
 })

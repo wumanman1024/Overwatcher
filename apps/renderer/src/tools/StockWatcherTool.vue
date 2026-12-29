@@ -4,10 +4,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import ToolboxPage from '../ToolboxPage.vue'
 import { useModels } from '../use-models'
+import { parseStockAdviceMarkdown } from './stock-markdown'
 import {
   buildEastMoneyChartUrl,
   calculateHoldingMetrics,
   DEFAULT_STOCK_WATCHER_SETTINGS,
+  getAvailableSellQuantity,
   inferEastMoneyMarket,
   normalizeStockCode,
   type StockHolding,
@@ -25,11 +27,15 @@ const { models, activeModel } = useModels()
 const state = ref<StockWatcherState>({
   running: false,
   inTradingHours: false,
+  marketIndices: [],
   holdings: [],
   quotes: {},
   messagesByHolding: {},
   unreadByHolding: {},
   busyByHolding: {},
+  replayByHolding: {},
+  tradesByHolding: {},
+  reviewByHolding: {},
   settings: { ...DEFAULT_STOCK_WATCHER_SETTINGS }
 })
 
@@ -79,6 +85,21 @@ const holdingForm = ref<{
 const settingsDialogOpen = ref(false)
 const settingsForm = ref<StockWatcherSettings>({ ...DEFAULT_STOCK_WATCHER_SETTINGS })
 
+// 日内记账弹窗（T+1 联动）
+const tradeDialogOpen = ref(false)
+const savingTrade = ref(false)
+const tradeForm = ref<{
+  side: 'buy' | 'sell'
+  price: string
+  quantity: string
+  note: string
+}>({
+  side: 'sell',
+  price: '',
+  quantity: '100',
+  note: ''
+})
+
 let unsubscribeState: (() => void) | undefined
 
 const quickPrompts = [
@@ -102,6 +123,12 @@ const selectedMessages = computed(() =>
 )
 const selectedBusy = computed(() =>
   selectedHolding.value ? Boolean(state.value.busyByHolding[selectedHolding.value.id]) : false
+)
+const selectedReplay = computed(() =>
+  selectedHolding.value ? state.value.replayByHolding?.[selectedHolding.value.id] : undefined
+)
+const selectedAvailableSell = computed(() =>
+  selectedHolding.value ? getAvailableSellQuantity(selectedHolding.value) : 0
 )
 const chartUrl = computed(() =>
   selectedHolding.value ? buildEastMoneyChartUrl(selectedHolding.value.code, selectedHolding.value.market) : ''
@@ -239,6 +266,71 @@ async function analyzeSelected() {
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '分析失败')
   }
+}
+
+async function toggleReplaySelected() {
+  if (!window.stockWatcher || !selectedHolding.value) return
+  try {
+    if (selectedReplay.value?.running) {
+      await window.stockWatcher.stopReplay(selectedHolding.value.id)
+      ElMessage.info('已停止今日走势回放测试')
+    } else {
+      await window.stockWatcher.startReplay(selectedHolding.value.id)
+      ElMessage.success('已开始模拟今日走势，每 30 秒逐步分析一次')
+    }
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '启动走势回放测试失败')
+  }
+}
+
+function openTradeDialog() {
+  if (!selectedHolding.value) return
+  const q = selectedQuote.value
+  tradeForm.value = {
+    side: selectedAvailableSell.value > 0 ? 'sell' : 'buy',
+    price: q && q.price > 0 ? q.price.toFixed(q.precision) : String(selectedHolding.value.costPrice),
+    quantity: String(Math.min(100, selectedAvailableSell.value > 0 ? selectedAvailableSell.value : 100)),
+    note: ''
+  }
+  tradeDialogOpen.value = true
+}
+
+async function submitTrade() {
+  if (!window.stockWatcher || !selectedHolding.value || savingTrade.value) return
+  savingTrade.value = true
+  try {
+    await window.stockWatcher.recordTrade(selectedHolding.value.id, {
+      side: tradeForm.value.side,
+      price: Number(tradeForm.value.price),
+      quantity: Math.floor(Number(tradeForm.value.quantity)),
+      note: tradeForm.value.note.trim() || undefined
+    })
+    tradeDialogOpen.value = false
+    ElMessage.success('已记录交易并更新动态成本与 T+1 可卖股数')
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '记账失败')
+  } finally {
+    savingTrade.value = false
+  }
+}
+
+async function generateReviewSelected() {
+  if (!window.stockWatcher || !selectedHolding.value || selectedBusy.value) return
+  try {
+    await window.stockWatcher.generateReview(selectedHolding.value.id)
+    ElMessage.success('已生成收盘复盘与明日预案，次日盯盘将自动带入参考')
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '生成复盘失败')
+  }
+}
+
+function fmtFlow(amount?: number): string {
+  if (typeof amount !== 'number' || !Number.isFinite(amount)) return '—'
+  const sign = amount > 0 ? '+' : amount < 0 ? '-' : ''
+  const abs = Math.abs(amount)
+  if (abs >= 1e8) return `${sign}${(abs / 1e8).toFixed(2)}亿`
+  if (abs >= 1e4) return `${sign}${(abs / 1e4).toFixed(1)}万`
+  return `${sign}${abs.toFixed(0)}`
 }
 
 async function sendPrompt(text?: string) {
@@ -467,9 +559,9 @@ function triggerBadgeClass(type: string): string {
   <ToolboxPage>
     <header class="toolbox-heading sw-heading">
       <div>
-        <p>智能体 / STOCK WATCHER</p>
-        <h2>A股盯盘助手</h2>
-        <span>每分钟跟踪东方财富实时行情，按个股独立对话窗口推送止盈止损与做 T 建议。</span>
+        <p>智能体 / MARKET ADVISOR</p>
+        <h2>盯盘参谋</h2>
+        <span>每 30 秒结合前几日 K 线支撑压力与东方财富实时分时，按个股独立窗口给出操作建议。</span>
       </div>
       <div class="sw-heading-actions">
         <button class="back-button" @click="router.push({ name: 'portal', query: { category: 'agent' } })">‹ 返回工具列表</button>
@@ -488,6 +580,12 @@ function triggerBadgeClass(type: string): string {
         </span>
         <span v-if="state.lastPollAt" class="sw-meta-text">行情更新 {{ fmtTime(state.lastPollAt) }}</span>
         <span v-if="state.lastError" class="sw-meta-error" :title="state.lastError">行情异常：{{ state.lastError }}</span>
+        <div v-if="state.marketIndices?.length" class="sw-indices-strip" aria-label="大盘指数">
+          <span v-for="idx in state.marketIndices" :key="idx.code" class="sw-index-item">
+            <small>{{ idx.name.replace('指数', '').replace('成指', '') }}</small>
+            <strong :class="priceClass(idx.changePercent)">{{ fmtSigned(idx.changePercent, 2, '%') }}</strong>
+          </span>
+        </div>
       </div>
 
       <div class="sw-controls-group">
@@ -651,20 +749,39 @@ function triggerBadgeClass(type: string): string {
                 </span>
               </div>
               <div v-if="selectedMetrics" class="sw-chat-sub">
-                <span>持仓 {{ selectedHolding.quantity }} 股 · 成本 {{ selectedHolding.costPrice }}</span>
+                <span>持仓 {{ selectedHolding.quantity }} 股（可卖 {{ selectedAvailableSell }}）· 成本 {{ selectedHolding.costPrice }}</span>
                 <span :class="priceClass(selectedMetrics.profit)">
                   浮盈 {{ fmtSigned(selectedMetrics.profit, 2) }} ({{ fmtSigned(selectedMetrics.profitPercent, 2, '%') }})
                 </span>
-                <span v-if="selectedQuote && !selectedQuote.suspended">换手 {{ selectedQuote.turnoverRate.toFixed(2) }}%</span>
+                <span v-if="selectedQuote?.orderBook?.sectorName">板块 {{ selectedQuote.orderBook.sectorName }}</span>
+                <span v-if="typeof selectedQuote?.orderBook?.mainNetInflow === 'number'" :class="priceClass(selectedQuote.orderBook.mainNetInflow)">
+                  主力 {{ fmtFlow(selectedQuote.orderBook.mainNetInflow) }}
+                </span>
+                <span v-if="selectedQuote?.announcements?.length" class="sw-ann-chip" :title="selectedQuote.announcements.map(a => `[${a.date}] ${a.title}`).join('\n')">
+                  公告 {{ selectedQuote.announcements.length }}
+                </span>
               </div>
             </div>
 
             <div class="sw-chat-actions">
+              <span v-if="selectedReplay?.running" class="sw-replay-badge">
+                回放 {{ selectedReplay.step }}/{{ selectedReplay.total }} · {{ selectedReplay.currentTime }}
+              </span>
+              <button type="button" @click="openTradeDialog">记一笔T</button>
+              <button type="button" :disabled="selectedBusy" @click="generateReviewSelected">收盘复盘</button>
+              <button
+                type="button"
+                class="sw-replay-btn"
+                :class="{ active: selectedReplay?.running }"
+                @click="toggleReplaySelected"
+              >
+                {{ selectedReplay?.running ? '停止回放' : '今日走势测试(30s)' }}
+              </button>
               <button type="button" class="primary" :disabled="selectedBusy" @click="analyzeSelected">
                 {{ selectedBusy ? '分析中…' : '立即分析' }}
               </button>
               <button type="button" :disabled="!selectedMessages.length || selectedBusy" @click="clearSelectedMessages">
-                清空对话
+                清空
               </button>
             </div>
           </header>
@@ -678,32 +795,51 @@ function triggerBadgeClass(type: string): string {
             <article
               v-for="msg in selectedMessages"
               :key="msg.id"
-              class="sw-msg"
-              :class="[msg.role, msg.state]"
+              :class="msg.compact ? 'sw-compact-row' : ['sw-msg', msg.role, msg.state]"
             >
-              <div class="sw-msg-avatar">{{ msg.role === 'user' ? '我' : 'AI' }}</div>
-              <div class="sw-msg-bubble">
-                <div class="sw-msg-meta">
-                  <strong>{{ msg.role === 'user' ? '你' : `${selectedHolding.name} · 盯盘参谋` }}</strong>
-                  <span v-if="msg.triggerLabel" class="sw-trigger-badge" :class="triggerBadgeClass(msg.triggerType)">
-                    {{ msg.triggerLabel }}
-                  </span>
-                  <small>{{ fmtTime(msg.createdAt) }}</small>
-                  <button v-if="msg.role === 'assistant' && msg.content" type="button" @click="copyText(msg.content)">复制</button>
-                </div>
+              <template v-if="msg.compact">
+                <span class="sw-compact-tag">{{ msg.triggerLabel || '状态' }}</span>
+                <span class="sw-compact-text">{{ msg.content }}</span>
+                <small class="sw-compact-time">{{ fmtTime(msg.createdAt) }}</small>
+              </template>
+              <template v-else>
+                <div class="sw-msg-avatar">{{ msg.role === 'user' ? '我' : 'AI' }}</div>
+                <div class="sw-msg-bubble">
+                  <div class="sw-msg-meta">
+                    <strong>{{ msg.role === 'user' ? '你' : `${selectedHolding.name} · 盯盘参谋` }}</strong>
+                    <span v-if="msg.triggerLabel" class="sw-trigger-badge" :class="triggerBadgeClass(msg.triggerType)">
+                      {{ msg.triggerLabel }}
+                    </span>
+                    <small>{{ fmtTime(msg.createdAt) }}</small>
+                    <button v-if="msg.role === 'assistant' && msg.content" type="button" @click="copyText(msg.content)">复制</button>
+                  </div>
 
-                <div v-if="msg.quoteSummary && msg.role === 'assistant'" class="sw-quote-strip">
-                  <span>当时现价 {{ msg.quoteSummary.price }}</span>
-                  <span :class="priceClass(msg.quoteSummary.changePercent)">当日 {{ fmtSigned(msg.quoteSummary.changePercent, 2, '%') }}</span>
-                  <span :class="priceClass(msg.quoteSummary.profitPercent)">浮盈 {{ fmtSigned(msg.quoteSummary.profitPercent, 2, '%') }}</span>
-                  <span v-if="typeof msg.quoteSummary.oneMinuteChangePercent === 'number'" :class="priceClass(msg.quoteSummary.oneMinuteChangePercent)">
-                    1分钟 {{ fmtSigned(msg.quoteSummary.oneMinuteChangePercent, 2, '%') }}
-                  </span>
-                </div>
+                  <div v-if="msg.quoteSummary && msg.role === 'assistant'" class="sw-quote-strip">
+                    <span>当时现价 {{ msg.quoteSummary.price }}</span>
+                    <span :class="priceClass(msg.quoteSummary.changePercent)">当日 {{ fmtSigned(msg.quoteSummary.changePercent, 2, '%') }}</span>
+                    <span :class="priceClass(msg.quoteSummary.profitPercent)">浮盈 {{ fmtSigned(msg.quoteSummary.profitPercent, 2, '%') }}</span>
+                    <span v-if="typeof msg.quoteSummary.oneMinuteChangePercent === 'number'" :class="priceClass(msg.quoteSummary.oneMinuteChangePercent)">
+                      1分钟 {{ fmtSigned(msg.quoteSummary.oneMinuteChangePercent, 2, '%') }}
+                    </span>
+                  </div>
 
-                <div v-if="msg.content" class="sw-msg-content">{{ msg.content }}</div>
-                <p v-else-if="msg.state === 'pending'" class="sw-thinking">正在结合最新分时与持仓生成建议…</p>
-              </div>
+                  <template v-if="msg.content">
+                    <div v-if="msg.role === 'user'" class="sw-msg-content">{{ msg.content }}</div>
+                    <div v-else class="sw-md-wrap">
+                      <div
+                        v-if="parseStockAdviceMarkdown(msg.content).action"
+                        class="sw-action-banner"
+                        :class="`tone-${parseStockAdviceMarkdown(msg.content).action!.tone}`"
+                      >
+                        <span class="sw-action-key">操作</span>
+                        <strong class="sw-action-val">{{ parseStockAdviceMarkdown(msg.content).action!.text }}</strong>
+                      </div>
+                      <div class="sw-md-body" v-html="parseStockAdviceMarkdown(msg.content).html" />
+                    </div>
+                  </template>
+                  <p v-else-if="msg.state === 'pending'" class="sw-thinking">正在结合最新分时与持仓生成建议…</p>
+                </div>
+              </template>
             </article>
           </div>
 
@@ -826,20 +962,20 @@ function triggerBadgeClass(type: string): string {
             <label>
               <span>行情轮询频率</span>
               <select v-model.number="settingsForm.pollIntervalSec">
-                <option :value="30">每 30 秒</option>
-                <option :value="60">每 60 秒（推荐）</option>
+                <option :value="30">每 30 秒（推荐）</option>
+                <option :value="60">每 60 秒</option>
                 <option :value="120">每 120 秒</option>
               </select>
             </label>
             <label>
-              <span>AI 定时巡检播报周期</span>
-              <select v-model.number="settingsForm.periodicReportMin">
+              <span>AI 定时盘面分析周期</span>
+              <select v-model.number="settingsForm.periodicReportSec">
                 <option :value="0">关闭（仅异动/止盈止损时播报）</option>
-                <option :value="1">每 1 分钟（高频）</option>
-                <option :value="5">每 5 分钟</option>
-                <option :value="10">每 10 分钟（推荐）</option>
-                <option :value="15">每 15 分钟</option>
-                <option :value="30">每 30 分钟</option>
+                <option :value="30">每 30 秒（实时盯盘推荐）</option>
+                <option :value="60">每 1 分钟</option>
+                <option :value="300">每 5 分钟</option>
+                <option :value="600">每 10 分钟</option>
+                <option :value="900">每 15 分钟</option>
               </select>
             </label>
             <label>
@@ -864,11 +1000,59 @@ function triggerBadgeClass(type: string): string {
             <input v-model="settingsForm.desktopNotify" type="checkbox" />
             <span>后台触发止盈/止损或急涨急跌时，弹出 Windows 桌面通知</span>
           </label>
+          <label class="sw-checkbox">
+            <input v-model="settingsForm.antiChatter" type="checkbox" />
+            <span>开启 30 秒防横盘唠叨（价格波动极小且未靠近关键位时折叠为单行状态，减少刷屏与 Token 消耗）</span>
+          </label>
         </div>
 
         <footer>
           <button type="button" @click="settingsDialogOpen = false">取消</button>
           <button type="button" class="primary" @click="submitSettings">保存规则</button>
+        </footer>
+      </section>
+    </div>
+
+    <!-- 日内做T / 买卖记账弹窗 -->
+    <div v-if="tradeDialogOpen && selectedHolding" class="sw-modal-backdrop" @click.self="tradeDialogOpen = false">
+      <section class="sw-modal" role="dialog" aria-modal="true">
+        <header>
+          <h3>日内做 T / 买卖记账 · {{ selectedHolding.name }}</h3>
+          <button type="button" @click="tradeDialogOpen = false">×</button>
+        </header>
+
+        <div class="sw-form-body">
+          <p class="sw-trade-tip">
+            当前总持仓 <strong>{{ selectedHolding.quantity }}</strong> 股，今日 T+1 可卖 <strong>{{ selectedAvailableSell }}</strong> 股，当前成本 <strong>{{ selectedHolding.costPrice }}</strong> 元。
+          </p>
+          <div class="sw-form-grid">
+            <label>
+              <span>交易方向</span>
+              <select v-model="tradeForm.side">
+                <option value="sell">卖出 / 高抛减仓（扣减今日可卖）</option>
+                <option value="buy">买入 / 低吸加仓（T+1 今日不可卖）</option>
+              </select>
+            </label>
+            <label>
+              <span>成交价格（元）*</span>
+              <input v-model="tradeForm.price" type="number" step="0.001" min="0" />
+            </label>
+            <label>
+              <span>成交股数 *</span>
+              <input v-model="tradeForm.quantity" type="number" step="100" min="1" />
+            </label>
+            <label>
+              <span>备注（选填）</span>
+              <input v-model="tradeForm.note" type="text" placeholder="如：冲高做T / 回踩接回" />
+            </label>
+          </div>
+        </div>
+
+        <footer>
+          <button type="button" @click="tradeDialogOpen = false">取消</button>
+          <button type="button" class="primary" :disabled="savingTrade" @click="submitTrade">
+            {{ savingTrade ? '记账中…' : '确认记账' }}
+          </button>
         </footer>
       </section>
     </div>
@@ -964,6 +1148,80 @@ function triggerBadgeClass(type: string): string {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sw-indices-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(248, 250, 252, 0.9);
+  border: 1px solid #e2e8f0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sw-index-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.sw-index-item small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.sw-ann-chip {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: rgba(59, 130, 246, 0.12);
+  color: #2563eb;
+  cursor: help;
+}
+
+.sw-compact-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(241, 245, 249, 0.8);
+  border: 1px dashed #cbd5e1;
+  font-size: 12px;
+  color: #475569;
+}
+
+.sw-compact-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  flex-shrink: 0;
+}
+
+.sw-compact-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.sw-compact-time {
+  color: #94a3b8;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.sw-trade-tip {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 12px;
+  color: #334155;
 }
 
 .sw-model-select {
@@ -1370,8 +1628,31 @@ button.primary {
 
 .sw-chat-actions {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   flex-shrink: 0;
+}
+
+.sw-replay-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+  font-variant-numeric: tabular-nums;
+}
+
+.sw-replay-btn {
+  border-color: #f59e0b !important;
+  color: #b45309 !important;
+  background: rgba(245, 158, 11, 0.08) !important;
+}
+
+.sw-replay-btn.active {
+  background: #f59e0b !important;
+  color: #ffffff !important;
 }
 
 .sw-transcript {
@@ -1516,6 +1797,161 @@ button.primary {
   font-size: 13px;
   line-height: 1.65;
   color: #1f2937;
+}
+
+.sw-md-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sw-action-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f1f5f9;
+}
+
+.sw-action-key {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #475569;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.sw-action-val {
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.sw-action-banner.tone-buy {
+  background: rgba(220, 38, 38, 0.08);
+  border-color: rgba(220, 38, 38, 0.3);
+}
+
+.sw-action-banner.tone-buy .sw-action-key {
+  background: #dc2626;
+}
+
+.sw-action-banner.tone-buy .sw-action-val {
+  color: #b91c1c;
+}
+
+.sw-action-banner.tone-sell {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.sw-action-banner.tone-sell .sw-action-key {
+  background: #d97706;
+}
+
+.sw-action-banner.tone-sell .sw-action-val {
+  color: #92400e;
+}
+
+.sw-action-banner.tone-warn {
+  background: rgba(22, 163, 74, 0.1);
+  border-color: rgba(22, 163, 74, 0.35);
+}
+
+.sw-action-banner.tone-warn .sw-action-key {
+  background: #15803d;
+}
+
+.sw-action-banner.tone-warn .sw-action-val {
+  color: #166534;
+}
+
+.sw-md-body {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #1f2937;
+  word-break: break-word;
+}
+
+.sw-md-body :deep(p) {
+  margin: 0 0 6px;
+}
+
+.sw-md-body :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.sw-md-body :deep(h3),
+.sw-md-body :deep(h4),
+.sw-md-body :deep(h5),
+.sw-md-body :deep(h6) {
+  margin: 8px 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.sw-md-body :deep(ul),
+.sw-md-body :deep(ol) {
+  margin: 4px 0 6px;
+  padding-left: 18px;
+}
+
+.sw-md-body :deep(li) {
+  margin: 2px 0;
+}
+
+.sw-md-body :deep(blockquote) {
+  margin: 6px 0;
+  padding: 4px 10px;
+  border-left: 3px solid #93c5fd;
+  background: rgba(239, 246, 255, 0.6);
+  color: #334155;
+  border-radius: 0 6px 6px 0;
+}
+
+.sw-md-body :deep(code) {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.18);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.sw-md-body :deep(hr) {
+  border: none;
+  border-top: 1px solid #e2e8f0;
+  margin: 8px 0;
+}
+
+.sw-md-body :deep(.md-field) {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 5px 0;
+}
+
+.sw-md-body :deep(.md-field-label) {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #e2e8f0;
+  color: #334155;
+  flex-shrink: 0;
+}
+
+.sw-md-body :deep(.md-field.is-risk .md-field-label) {
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
+}
+
+.sw-md-body :deep(.md-field.is-risk .md-field-value) {
+  color: #64748b;
+  font-size: 12px;
 }
 
 .sw-thinking {

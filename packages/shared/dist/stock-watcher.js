@@ -1,11 +1,12 @@
 export const DEFAULT_STOCK_WATCHER_SETTINGS = {
-    pollIntervalSec: 60,
-    periodicReportMin: 10,
+    pollIntervalSec: 30,
+    periodicReportSec: 0, // 默认 0：每 30 秒静默扫描，仅重点时刻出声提醒
     minuteChangeThreshold: 1.5,
     dailyChangeThreshold: 5,
     cooldownMin: 10,
     onlyTradingHours: true,
     desktopNotify: true,
+    antiChatter: true,
     modelId: ''
 };
 export function normalizeStockCode(raw) {
@@ -90,14 +91,73 @@ export function sanitizeWatcherSettings(raw) {
             return fallback;
         return Math.min(max, Math.max(min, n));
     };
+    const rawPeriodicSec = src.periodicReportSec !== undefined
+        ? src.periodicReportSec
+        : src.periodicReportMin !== undefined
+            ? Number(src.periodicReportMin) * 60
+            : DEFAULT_STOCK_WATCHER_SETTINGS.periodicReportSec;
     return {
         pollIntervalSec: clampNum(src.pollIntervalSec, DEFAULT_STOCK_WATCHER_SETTINGS.pollIntervalSec, 15, 300),
-        periodicReportMin: clampNum(src.periodicReportMin, DEFAULT_STOCK_WATCHER_SETTINGS.periodicReportMin, 0, 120),
+        periodicReportSec: clampNum(rawPeriodicSec, DEFAULT_STOCK_WATCHER_SETTINGS.periodicReportSec, 0, 7200),
         minuteChangeThreshold: clampNum(src.minuteChangeThreshold, DEFAULT_STOCK_WATCHER_SETTINGS.minuteChangeThreshold, 0.3, 10),
         dailyChangeThreshold: clampNum(src.dailyChangeThreshold, DEFAULT_STOCK_WATCHER_SETTINGS.dailyChangeThreshold, 1, 20),
         cooldownMin: clampNum(src.cooldownMin, DEFAULT_STOCK_WATCHER_SETTINGS.cooldownMin, 1, 60),
         onlyTradingHours: typeof src.onlyTradingHours === 'boolean' ? src.onlyTradingHours : DEFAULT_STOCK_WATCHER_SETTINGS.onlyTradingHours,
         desktopNotify: typeof src.desktopNotify === 'boolean' ? src.desktopNotify : DEFAULT_STOCK_WATCHER_SETTINGS.desktopNotify,
+        antiChatter: typeof src.antiChatter === 'boolean' ? src.antiChatter : DEFAULT_STOCK_WATCHER_SETTINGS.antiChatter,
         modelId: typeof src.modelId === 'string' ? src.modelId.trim() : ''
+    };
+}
+export function getBeijingDateString(now = new Date()) {
+    const utcMs = now.getTime() + now.getTimezoneOffset() * 60_000;
+    const bj = new Date(utcMs + 8 * 60 * 60_000);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${bj.getFullYear()}-${pad(bj.getMonth() + 1)}-${pad(bj.getDate())}`;
+}
+/** 计算当前交易日可用的 T+1 可卖股数（跨日自动复位为总持仓）。 */
+export function getAvailableSellQuantity(holding, todayStr = getBeijingDateString()) {
+    if (holding.availableDate === todayStr && typeof holding.availableQuantity === 'number') {
+        return Math.max(0, Math.min(holding.quantity, Math.floor(holding.availableQuantity)));
+    }
+    return Math.max(0, Math.floor(holding.quantity));
+}
+/** 按 A 股 T+1 规则记账一笔日内买入/卖出，返回更新后的持仓数量、动态成本与今日可卖股数。 */
+export function applyTradeToHolding(holding, side, price, quantity, todayStr = getBeijingDateString()) {
+    const qty = Math.floor(quantity);
+    if (!Number.isFinite(price) || price <= 0)
+        throw new Error('成交价必须大于 0');
+    if (!Number.isFinite(qty) || qty <= 0)
+        throw new Error('成交股数必须大于 0');
+    const currentAvailable = getAvailableSellQuantity(holding, todayStr);
+    if (side === 'buy') {
+        const newQty = holding.quantity + qty;
+        const totalCost = holding.costPrice * holding.quantity + price * qty;
+        const newCost = newQty > 0 ? Number((totalCost / newQty).toFixed(4)) : holding.costPrice;
+        return {
+            ...holding,
+            quantity: newQty,
+            costPrice: newCost,
+            availableQuantity: currentAvailable, // T+1: 今日新买不可当日卖出
+            availableDate: todayStr,
+            updatedAt: Date.now()
+        };
+    }
+    if (qty > currentAvailable) {
+        throw new Error(`今日可卖股数不足（T+1 可卖 ${currentAvailable} 股）`);
+    }
+    const newQty = holding.quantity - qty;
+    const newAvailable = currentAvailable - qty;
+    let newCost = holding.costPrice;
+    if (newQty > 0) {
+        const remainingCost = holding.costPrice * holding.quantity - price * qty;
+        newCost = Number(Math.max(0.001, remainingCost / newQty).toFixed(4));
+    }
+    return {
+        ...holding,
+        quantity: newQty,
+        costPrice: newCost,
+        availableQuantity: newAvailable,
+        availableDate: todayStr,
+        updatedAt: Date.now()
     };
 }

@@ -60,6 +60,10 @@ declare global {
       stop(): Promise<StockWatcherState>
       refreshQuotes(): Promise<StockWatcherState>
       analyzeNow(holdingId: string): Promise<void>
+      startReplay(holdingId: string): Promise<void>
+      stopReplay(holdingId: string): Promise<void>
+      recordTrade(holdingId: string, payload: { side: 'buy' | 'sell'; price: number; quantity: number; note?: string }): Promise<StockHolding>
+      generateReview(holdingId: string): Promise<void>
       sendMessage(holdingId: string, content: string): Promise<void>
       clearMessages(holdingId: string): Promise<void>
       markRead(holdingId: string): Promise<void>
