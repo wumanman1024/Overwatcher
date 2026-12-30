@@ -588,7 +588,7 @@ onUnmounted(() => {
   border: 0;
   border-radius: 8px;
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;

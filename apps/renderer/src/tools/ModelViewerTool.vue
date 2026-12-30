@@ -223,7 +223,7 @@ onBeforeUnmount(() => { request++; cancelAnimationFrame(animation); resize?.disc
 .model-toolbar{display:flex;align-items:center;gap:10px;margin:20px 0 12px}
 .model-toolbar button{border:1px solid var(--border-default);border-radius:8px;background:var(--bg-surface);color:var(--text-1);padding:9px 15px;cursor:pointer}
 .model-toolbar button:disabled{opacity:.45;cursor:default}
-.model-toolbar .model-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.model-toolbar .model-primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .model-toolbar .model-primary:hover:not(:disabled){background:var(--accent-hover);border-color:var(--accent-hover)}
 .model-toolbar span{font-size:13px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .model-viewport{height:min(58vh,620px);min-height:320px;position:relative;overflow:hidden;border:1px solid var(--border-subtle);border-radius:var(--radius-lg);background:#0f172a;outline:none}

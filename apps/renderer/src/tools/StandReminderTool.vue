@@ -459,11 +459,11 @@ onUnmounted(() => {
 .sr-actions button.primary {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
 }
 .sr-actions button.primary:hover:not(:disabled) {
   background: var(--accent-hover);
-  color: #fff;
+  color: var(--accent-fg);
 }
 .sr-actions button.secondary {
   border-color: var(--accent-border);
@@ -529,7 +529,7 @@ onUnmounted(() => {
   border: 0;
   border-radius: 8px;
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
