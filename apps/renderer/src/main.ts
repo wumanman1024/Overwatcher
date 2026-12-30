@@ -5,8 +5,13 @@ import TrendPage from './TrendPage.vue'
 import ScreenColorPicker from './ScreenColorPicker.vue'
 import { router } from './router'
 import 'element-plus/dist/index.css'
+import 'element-plus/theme-chalk/dark/css-vars.css'
 import 'virtual:svg-icons-register'
 import './styles.css'
+import './theme.css'
+import { initTheme } from './use-theme'
+
+initTheme()
 
 const surface = new URLSearchParams(location.search).get('surface')
 const vueApp = createApp(surface === 'status' ? StatusBar : surface === 'trend' ? TrendPage : surface === 'screen-color-picker' ? ScreenColorPicker : App)

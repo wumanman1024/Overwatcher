@@ -314,19 +314,19 @@ onUnmounted(() => {
 .st-hero {
   margin-bottom: 18px;
   padding: 22px 24px;
-  border: 1px solid #dfe5e2;
-  border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 6px 18px rgba(24, 67, 47, 0.04);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
   transition: border-color 0.2s, background 0.2s;
 }
 .st-hero.active {
-  border-color: #9ad4b1;
-  background: linear-gradient(155deg, #ffffff, #f2fbf6);
+  border-color: var(--accent-border);
+  background: linear-gradient(155deg, var(--bg-surface), var(--accent-soft));
 }
 .st-hero.urgent {
-  border-color: #f0b37e;
-  background: linear-gradient(155deg, #fffaf5, #fff0e4);
+  border-color: var(--warning-border);
+  background: linear-gradient(155deg, var(--bg-surface), var(--warning-soft));
 }
 .st-hero-top {
   display: flex;
@@ -340,24 +340,24 @@ onUnmounted(() => {
   align-items: center;
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid #d7e0db;
-  background: #f4f7f5;
-  color: #5b6961;
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  color: var(--text-2);
   font-size: 12px;
   font-weight: 700;
 }
 .st-badge.active {
-  border-color: #9cd4b2;
-  background: #e8f8ef;
-  color: #078f46;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 .st-badge.urgent {
-  border-color: #ed9d5c;
-  background: #fde8d7;
-  color: #c25510;
+  border-color: var(--warning-border);
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 .st-target-time {
-  color: #4f6358;
+  color: var(--text-2);
   font-size: 13px;
   font-weight: 600;
 }
@@ -367,31 +367,31 @@ onUnmounted(() => {
   line-height: 1.1;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
-  color: #1a2b22;
+  color: var(--text-1);
 }
 .st-hero.urgent .st-clock-display strong {
-  color: #c25510;
+  color: var(--warning);
 }
 .st-clock-display p {
   margin-top: 8px;
-  color: #5c6c63;
+  color: var(--text-3);
   font-size: 13px;
 }
 .st-progress-track {
   height: 7px;
   margin-top: 16px;
   border-radius: 999px;
-  background: #e5eee9;
+  background: var(--bg-subtle);
   overflow: hidden;
 }
 .st-progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #06ad56, #3cc47c);
+  background: linear-gradient(90deg, var(--accent), var(--accent-hover));
   transition: width 0.4s ease;
 }
 .st-hero.urgent .st-progress-fill {
-  background: linear-gradient(90deg, #e26d24, #f29a4b);
+  background: linear-gradient(90deg, var(--warning), #f59e0b);
 }
 .st-hero-actions {
   display: flex;
@@ -401,46 +401,43 @@ onUnmounted(() => {
 }
 .st-hero-actions button {
   padding: 8px 14px;
-  border: 1px solid #cfdcd4;
-  border-radius: 6px;
-  background: #fff;
-  color: #2b4034;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--text-1);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 .st-hero-actions button:hover:not(:disabled) {
-  border-color: #06ad56;
-  color: #06ad56;
+  border-color: var(--accent-border);
+  color: var(--accent-text);
 }
 .st-hero-actions button.danger {
-  border-color: #f0b9b4;
-  background: #fff5f5;
-  color: #c93b32;
-}
-.st-hero-actions button.danger:hover:not(:disabled) {
-  border-color: #d94c43;
-  background: #fdecec;
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 .st-error {
   margin-top: 12px;
-  color: #c93b32;
+  color: var(--danger);
   font-size: 13px;
 }
 .st-card {
   display: grid;
   gap: 20px;
   padding: 22px 24px;
-  border: 1px solid #dfe5e2;
-  border-radius: 10px;
-  background: #fff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
 }
 .st-section {
   display: grid;
   gap: 10px;
 }
 .st-label {
-  color: #2c3e34;
+  color: var(--text-1);
   font-size: 13px;
   font-weight: 700;
 }
@@ -453,34 +450,35 @@ onUnmounted(() => {
   display: grid;
   gap: 3px;
   padding: 12px 14px;
-  border: 1px solid #dce4df;
-  border-radius: 8px;
-  background: #fafcfb;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
   text-align: left;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
 .st-action-option strong {
-  color: #1f3227;
+  color: var(--text-1);
   font-size: 14px;
 }
 .st-action-option small {
-  color: #6b7b72;
+  color: var(--text-3);
   font-size: 12px;
 }
 .st-action-option.selected {
-  border-color: #06ad56;
-  background: #eefaf3;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
 }
 .st-action-option.selected strong {
-  color: #078f46;
+  color: var(--accent-text);
 }
 .st-mode-tabs {
   display: inline-flex;
   gap: 6px;
   padding: 4px;
-  border-radius: 8px;
-  background: #f1f5f3;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--bg-subtle);
   justify-self: start;
 }
 .st-mode-tabs button {
@@ -488,15 +486,15 @@ onUnmounted(() => {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #55665d;
+  color: var(--text-2);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 .st-mode-tabs button.active {
-  background: #fff;
-  color: #078f46;
-  box-shadow: 0 2px 6px rgba(24, 67, 47, 0.08);
+  background: var(--bg-surface);
+  color: var(--accent-text);
+  box-shadow: var(--shadow-xs);
 }
 .st-presets {
   display: flex;
@@ -505,22 +503,22 @@ onUnmounted(() => {
 }
 .st-preset-btn {
   padding: 7px 14px;
-  border: 1px solid #d6e0da;
-  border-radius: 6px;
-  background: #fff;
-  color: #36493f;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--text-2);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 .st-preset-btn:hover {
-  border-color: #82c99e;
-  color: #078f46;
+  border-color: var(--accent-border);
+  color: var(--accent-text);
 }
 .st-preset-btn.active {
-  border-color: #06ad56;
-  background: #e9f8ef;
-  color: #078f46;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 .st-custom-row {
   display: flex;
@@ -534,18 +532,19 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #4c5e54;
+  color: var(--text-2);
 }
 .st-num-field input {
   width: 78px;
   padding: 7px 10px;
-  border: 1px solid #d4dfd8;
-  border-radius: 6px;
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  background: var(--bg-input);
   font-size: 14px;
-  color: #1f3227;
+  color: var(--text-1);
 }
 .st-preview-inline {
-  color: #5a6c62;
+  color: var(--text-3);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -557,21 +556,22 @@ onUnmounted(() => {
 }
 .st-clock-picker input[type='time'] {
   padding: 8px 12px;
-  border: 1px solid #d4dfd8;
-  border-radius: 6px;
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  background: var(--bg-input);
   font-size: 15px;
   font-weight: 600;
-  color: #1f3227;
+  color: var(--text-1);
 }
 .st-clock-picker span {
-  color: #4f6358;
+  color: var(--text-2);
   font-size: 13px;
 }
 .st-checkbox {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #4b5d53;
+  color: var(--text-2);
   font-size: 13px;
   cursor: pointer;
 }
@@ -580,28 +580,28 @@ onUnmounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 14px;
-  padding-top: 6px;
-  border-top: 1px solid #edf2ef;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
 }
 .st-start-btn {
   padding: 10px 20px;
   border: 0;
-  border-radius: 7px;
-  background: #06ad56;
+  border-radius: 8px;
+  background: var(--accent);
   color: #fff;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
 }
 .st-start-btn:hover:not(:disabled) {
-  background: #079447;
+  background: var(--accent-hover);
 }
 .st-start-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 .st-footer small {
-  color: #74847b;
+  color: var(--text-3);
   font-size: 12px;
 }
 </style>

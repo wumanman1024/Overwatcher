@@ -207,6 +207,33 @@ onBeforeUnmount(() => { request++; cancelAnimationFrame(animation); resize?.disc
   <p class="model-message" role="status">{{ message }}</p><p class="model-hint">鼠标左键平移 · 右键拖拽转向 · 滚轮缩放 · 点击画布后使用 W / A / S / D 移动视角 · 空格上升 · Ctrl 下降</p><p class="model-hint">支持 PLY、OBJ、STL、GLTF、GLB、SPLAT、KSPLAT、SPZ、SOG；OBJ / GLTF 的材质、贴图或 BIN 请与模型一起选择或拖入。</p>
 </ToolboxPage></template>
 <style scoped>
-.model-speed{display:flex;align-items:center;gap:10px;margin-top:12px;color:#52637a;font-size:13px}.model-speed input{width:160px;accent-color:#2563eb}.model-speed output{min-width:32px;font-variant-numeric:tabular-nums}.model-transform{margin:0 0 12px;padding:12px 14px;border:1px solid #e1e7ee;border-radius:8px;background:#fff}.model-transform-title{display:flex;align-items:baseline;gap:10px;font-size:13px;color:#334155}.model-transform-title span,.model-transform p{font-size:12px;color:#8491a3}.model-transform-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}.model-transform-controls button{padding:6px 10px;border:1px solid #d7dfe8;border-radius:6px;background:white;cursor:pointer}.model-transform-controls button:disabled,.model-transform-controls input:disabled{opacity:.45;cursor:default}.model-transform-controls label{display:flex;align-items:center;gap:4px;font-size:12px;color:#52637a}.model-transform-controls input{width:64px;padding:5px;border:1px solid #d7dfe8;border-radius:5px}.model-transform p{margin:8px 0 0}.model-toolbar{display:flex;align-items:center;gap:10px;margin:20px 0 12px}.model-toolbar button{border:1px solid #d7dfe8;border-radius:7px;background:#fff;padding:9px 15px;cursor:pointer}.model-toolbar button:disabled{opacity:.45;cursor:default}.model-toolbar .model-primary{background:#2563eb;color:white;border-color:#2563eb}.model-toolbar span{font-size:13px;color:#718096;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.model-viewport{height:min(58vh,620px);min-height:320px;position:relative;overflow:hidden;border-radius:10px;background:#111b29;outline:none}.model-viewport:focus-visible{outline:2px solid #4a87f5}.model-viewport.dragging{outline:2px dashed #73a5ff}.model-viewport :deep(canvas){display:block;width:100%;height:100%}.model-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#e2ecfa;pointer-events:none;background:#111b29aa}.model-overlay strong{font-size:19px}.model-overlay span{font-size:13px;color:#9bb0c8}.model-message{font-size:13px;color:#40546d;margin:12px 0}.model-hint{font-size:12px;color:#8491a3;line-height:1.6;margin:5px 0}
+.model-speed{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--text-2);font-size:13px}
+.model-speed input{width:160px;accent-color:var(--accent)}
+.model-speed output{min-width:32px;font-variant-numeric:tabular-nums;color:var(--text-1)}
+.model-transform{margin:0 0 12px;padding:14px 16px;border:1px solid var(--border-subtle);border-radius:var(--radius-md);background:var(--bg-surface);box-shadow:var(--shadow-xs)}
+.model-transform-title{display:flex;align-items:baseline;gap:10px;font-size:13px;color:var(--text-1)}
+.model-transform-title span,.model-transform p{font-size:12px;color:var(--text-3)}
+.model-transform-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
+.model-transform-controls button{padding:6px 10px;border:1px solid var(--border-default);border-radius:7px;background:var(--bg-surface);color:var(--text-1);cursor:pointer}
+.model-transform-controls button:hover:not(:disabled){border-color:var(--border-strong);background:var(--bg-subtle)}
+.model-transform-controls button:disabled,.model-transform-controls input:disabled{opacity:.45;cursor:default}
+.model-transform-controls label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-2)}
+.model-transform-controls input{width:64px;padding:5px 7px;border:1px solid var(--border-default);border-radius:6px;background:var(--bg-input);color:var(--text-1)}
+.model-transform p{margin:8px 0 0}
+.model-toolbar{display:flex;align-items:center;gap:10px;margin:20px 0 12px}
+.model-toolbar button{border:1px solid var(--border-default);border-radius:8px;background:var(--bg-surface);color:var(--text-1);padding:9px 15px;cursor:pointer}
+.model-toolbar button:disabled{opacity:.45;cursor:default}
+.model-toolbar .model-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.model-toolbar .model-primary:hover:not(:disabled){background:var(--accent-hover);border-color:var(--accent-hover)}
+.model-toolbar span{font-size:13px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.model-viewport{height:min(58vh,620px);min-height:320px;position:relative;overflow:hidden;border:1px solid var(--border-subtle);border-radius:var(--radius-lg);background:#0f172a;outline:none}
+.model-viewport:focus-visible{outline:2px solid var(--accent)}
+.model-viewport.dragging{outline:2px dashed var(--accent)}
+.model-viewport :deep(canvas){display:block;width:100%;height:100%}
+.model-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#f1f5f9;pointer-events:none;background:rgba(15,23,42,.72);backdrop-filter:blur(4px)}
+.model-overlay strong{font-size:19px}
+.model-overlay span{font-size:13px;color:#94a3b8}
+.model-message{font-size:13px;color:var(--text-2);margin:12px 0}
+.model-hint{font-size:12px;color:var(--text-3);line-height:1.6;margin:5px 0}
 </style>
 

@@ -4,6 +4,7 @@ import type { MetricSnapshot } from '@localforge/shared/metrics'
 import TelemetryCharts from './TelemetryCharts.vue'
 import { appendTelemetrySample, type TelemetrySample } from './telemetry-history'
 import SvgIcon from './components/SvgIcon.vue'
+import BrandLogo from './components/BrandLogo.vue'
 
 const history = ref<TelemetrySample[]>([])
 let unsubscribe: (() => void) | undefined
@@ -25,7 +26,7 @@ const closeTrend = () => window.hardwareMonitor.closeTrend()
 <template>
   <main class="overlay expanded trend-window">
     <header class="panel-header" @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="stopDrag" @pointercancel="stopDrag">
-      <div class="brand-mark" aria-hidden="true"><span></span></div>
+      <BrandLogo class="panel-brand-logo" :size="28" />
       <div class="panel-title"><p>CORE PULSE · ANALYTICS</p><h1>趋势分析</h1></div>
       <span class="window-caption">60 SECOND HISTORY</span>
       <button class="panel-close" type="button" aria-label="关闭趋势分析" @pointerdown.stop @click.stop="closeTrend"><SvgIcon name="window-close" /></button>

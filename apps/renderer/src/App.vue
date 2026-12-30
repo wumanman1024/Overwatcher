@@ -7,8 +7,11 @@ import { shouldOpenPanelOnPointerUp } from '@localforge/shared/overlay-state'
 import HardwareOverview from './HardwareOverview.vue'
 import { RouterView, useRouter } from 'vue-router'
 import SvgIcon from './components/SvgIcon.vue'
+import BrandLogo from './components/BrandLogo.vue'
+import { useTheme } from './use-theme'
 
 const router = useRouter()
+const { isDark, toggleTheme } = useTheme()
 
 const snapshot = ref<MetricSnapshot>()
 const orbMetrics = [
@@ -35,7 +38,7 @@ const handleUnhandledRejection = (event: PromiseRejectionEvent) => reportRendere
 onMounted(async () => {
   window.addEventListener('error', handleWindowError)
   window.addEventListener('unhandledrejection', handleUnhandledRejection)
-  unsubscribe = window.hardwareMonitor.subscribe((next) => { snapshot.value = next })
+  unsubscribe = window.hardwareMonitor?.subscribe((next) => { snapshot.value = next })
   if (isToolboxSurface) {
     // 暂隐藏盯盘助手功能，需要恢复时取消注释
     // unsubscribeWatcherFocus = window.stockWatcher?.onFocusHolding((holdingId) => {
@@ -46,14 +49,16 @@ onMounted(async () => {
     })
   }
   try {
-    snapshot.value = await window.hardwareMonitor.getSnapshot()
+    if (window.hardwareMonitor?.getSnapshot) {
+      snapshot.value = await window.hardwareMonitor.getSnapshot()
+    }
   } catch (error) {
     reportRendererError('首次读取监控数据失败，等待下一次更新', error)
   }
   rotationInterval = setInterval(() => {
     if (!isRotationPaused.value && !isMetricPinned.value && !isExpanded.value) activeMetricIndex.value = (activeMetricIndex.value + 1) % orbMetrics.length
   }, 2500)
-  if (isPanelSurface) isWindowMaximized.value = await window.windowControls.isMaximized()
+  if (isPanelSurface) isWindowMaximized.value = (await window.windowControls?.isMaximized()) ?? false
 })
 onUnmounted(() => {
   window.removeEventListener('error', handleWindowError)
@@ -145,12 +150,28 @@ const togglePin = () => { isMetricPinned.value = !isMetricPinned.value }
 
     <div class="expanded-content">
       <header class="panel-header">
-        <div class="brand-mark" aria-hidden="true"><span></span></div>
+        <BrandLogo class="panel-brand-logo" :size="28" />
         <div class="panel-title">
           <p>CORE PULSE · LOCAL</p>
           <h1>监控中心</h1>
         </div>
         <div class="window-controls panel-window-controls" aria-label="窗口控制">
+          <button
+            type="button"
+            :aria-label="isDark ? '切换为浅色模式' : '切换为深色模式'"
+            :title="isDark ? '切换为浅色模式' : '切换为深色模式'"
+            @pointerdown.stop
+            @pointerup.stop
+            @click.stop="toggleTheme"
+          >
+            <svg v-if="isDark" class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.2" />
+              <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
+            </svg>
+            <svg v-else class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20.2 14.4A8.2 8.2 0 1 1 9.6 3.8a6.6 6.6 0 0 0 10.6 10.6Z" />
+            </svg>
+          </button>
           <button type="button" aria-label="最小化" title="最小化" @pointerdown.stop @pointerup.stop @click.stop="minimizeWindow"><SvgIcon name="window-minimize" /></button>
           <button type="button" :aria-label="isWindowMaximized ? '还原窗口' : '最大化'" :title="isWindowMaximized ? '还原窗口' : '最大化'" @pointerdown.stop @pointerup.stop @click.stop="toggleMaximizeWindow"><SvgIcon :name="isWindowMaximized ? 'window-restore' : 'window-maximize'" /></button>
           <button class="window-control-close" type="button" aria-label="关闭" title="关闭" @pointerdown.stop @pointerup.stop @click.stop="closeWindow"><SvgIcon name="window-close" /></button>
