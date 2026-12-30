@@ -1,6 +1,83 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#0c9b51"/><stop offset="1" stop-color="#075b32"/></linearGradient></defs>
-  <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#g)"/>
-  <path d="M50 132h40l20-43 34 85 26-55h36" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="18"/>
-  <circle cx="50" cy="132" r="9" fill="#b9ffd8"/><circle cx="206" cy="119" r="9" fill="#b9ffd8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- 深石墨圆角底板渐变 -->
+    <linearGradient id="bg-base" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#182030"/>
+      <stop offset="55%" stop-color="#0f141e"/>
+      <stop offset="100%" stop-color="#090c12"/>
+    </linearGradient>
+    <!-- 顶部翡翠绿环境微光 -->
+    <radialGradient id="glow-emerald" cx="24%" cy="20%" r="58%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <!-- 右下靛蓝环境微光 -->
+    <radialGradient id="glow-indigo" cx="82%" cy="82%" r="54%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <!-- 主几何徽章：翡翠绿到靛蓝渐变 -->
+    <linearGradient id="brand-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="52%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+    <!-- 脉冲柱高光渐变 -->
+    <linearGradient id="bar-grad" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="55%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#a7f3d0"/>
+    </linearGradient>
+    <!-- 靛蓝点缀渐变 -->
+    <linearGradient id="indigo-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#a5b4fc"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+    <!-- 外边框微光描边 -->
+    <linearGradient id="rim-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#34d399" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#818cf8" stop-opacity="0.24"/>
+    </linearGradient>
+    <filter id="soft-glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 外层深石墨超圆角底板 -->
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#bg-base)"/>
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#glow-emerald)"/>
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#glow-indigo)"/>
+  <!-- 内嵌精致高光描边 -->
+  <rect x="30" y="30" width="452" height="452" rx="106" fill="none" stroke="url(#rim-grad)" stroke-width="4"/>
+
+  <!-- 背景极细精密几何环 -->
+  <circle cx="256" cy="256" r="154" fill="none" stroke="#ffffff" stroke-opacity="0.045" stroke-width="2"/>
+
+  <!-- 核心几何符号：锻造 L 底座 + 能量脉冲几何柱 -->
+  <g filter="url(#soft-glow)">
+    <path
+      d="M150 138
+         A22 22 0 0 1 172 116
+         H184
+         A22 22 0 0 1 206 138
+         V306
+         H340
+         A22 22 0 0 1 362 328
+         V340
+         A22 22 0 0 1 340 362
+         H176
+         A26 26 0 0 1 150 336
+         Z"
+      fill="url(#brand-grad)"
+    />
+    <rect x="240" y="212" width="38" height="66" rx="14" fill="url(#bar-grad)" opacity="0.92"/>
+    <rect x="294" y="148" width="38" height="130" rx="14" fill="url(#bar-grad)"/>
+    <rect x="240" y="148" width="38" height="44" rx="14" fill="url(#indigo-grad)"/>
+    <circle cx="364" cy="168" r="16" fill="#a7f3d0"/>
+  </g>
 </svg>
