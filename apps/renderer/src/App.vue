@@ -17,7 +17,7 @@ const orbMetrics = [
   { label: 'GPU', key: 'gpu' }
 ] as const
 let unsubscribe: (() => void) | undefined
-let unsubscribeWatcherFocus: (() => void) | undefined
+// let unsubscribeWatcherFocus: (() => void) | undefined
 let unsubscribeTimerFocus: (() => void) | undefined
 const isPanelSurface = new URLSearchParams(location.search).get('surface') === 'panel'
 const isToolboxSurface = new URLSearchParams(location.search).get('surface') === 'toolbox'
@@ -37,9 +37,10 @@ onMounted(async () => {
   window.addEventListener('unhandledrejection', handleUnhandledRejection)
   unsubscribe = window.hardwareMonitor.subscribe((next) => { snapshot.value = next })
   if (isToolboxSurface) {
-    unsubscribeWatcherFocus = window.stockWatcher?.onFocusHolding((holdingId) => {
-      void router.push({ name: 'stock-watcher', query: { holdingId } })
-    })
+    // 暂隐藏盯盘助手功能，需要恢复时取消注释
+    // unsubscribeWatcherFocus = window.stockWatcher?.onFocusHolding((holdingId) => {
+    //   void router.push({ name: 'stock-watcher', query: { holdingId } })
+    // })
     unsubscribeTimerFocus = window.systemTimers?.onFocusTool((tool) => {
       void router.push({ name: tool })
     })
@@ -58,7 +59,7 @@ onUnmounted(() => {
   window.removeEventListener('error', handleWindowError)
   window.removeEventListener('unhandledrejection', handleUnhandledRejection)
   unsubscribe?.()
-  unsubscribeWatcherFocus?.()
+  // unsubscribeWatcherFocus?.()
   unsubscribeTimerFocus?.()
   if (rotationInterval) clearInterval(rotationInterval)
 })

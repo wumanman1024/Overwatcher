@@ -24,7 +24,8 @@ import NvmTool from './tools/NvmTool.vue'
 import AssistantPromptTool from './tools/AssistantPromptTool.vue'
 import MenuSqlTool from './tools/MenuSqlTool.vue'
 import AgentChatTool from './tools/AgentChatTool.vue'
-import StockWatcherTool from './tools/StockWatcherTool.vue'
+// 暂隐藏盯盘助手功能，需要恢复时取消注释
+// import StockWatcherTool from './tools/StockWatcherTool.vue'
 import ShutdownTimerTool from './tools/ShutdownTimerTool.vue'
 import StandReminderTool from './tools/StandReminderTool.vue'
 
@@ -56,7 +57,7 @@ export const router = createRouter({
     { path: '/assistant-prompt', name: 'assistant-prompt', component: AssistantPromptTool },
     { path: '/menu-sql', name: 'menu-sql', component: MenuSqlTool },
     { path: '/agent-chat', name: 'agent-chat', component: AgentChatTool },
-    { path: '/stock-watcher', name: 'stock-watcher', component: StockWatcherTool },
+    // { path: '/stock-watcher', name: 'stock-watcher', component: StockWatcherTool },
     { path: '/shutdown-timer', name: 'shutdown-timer', component: ShutdownTimerTool },
     { path: '/stand-reminder', name: 'stand-reminder', component: StandReminderTool }
   ]

@@ -36,7 +36,8 @@ const portalTools: Array<{ id: ToolView; category: Exclude<ToolCategory, 'all'>;
   { id: 'assistant-prompt', category: 'data', title: 'AI 提示词与配置', description: '编辑 Codex、Cursor、Claude Code 的全局提示词和配置文件。', state: '数据工具' },
   { id: 'menu-sql', category: 'agent', title: '菜单 SQL 生成器', description: '粘贴中文菜单树，AI 译出英文标识并生成 sys_menu 插入脚本。', state: '智能体' },
   { id: 'agent-chat', category: 'agent', title: '智能体聊天', description: '选择模型进行多轮对话，实时查看回复。', state: '智能体' },
-  { id: 'stock-watcher', category: 'agent', title: '盯盘参谋', description: '录入持仓，每30秒结合前几日K线与实时分时，分股独立对话推送盯盘建议。', state: '智能体' },
+  // 暂隐藏盯盘助手功能入口，需要恢复时取消注释即可
+  // { id: 'stock-watcher', category: 'agent', title: '盯盘参谋', description: '录入持仓，每30秒结合前几日K线与实时分时，分股独立对话推送盯盘建议。', state: '智能体' },
   { id: 'shutdown-timer', category: 'system', title: '倒计时关机', description: '设定倒计时或指定时刻自动关机、重启或睡眠，支持托盘后台计时与临近提醒。', state: '系统工具' },
   { id: 'stand-reminder', category: 'system', title: '站立提醒', description: '久坐定时提醒起身活动，支持空闲/锁屏自动暂停、免打扰时段与今日站立统计。', state: '系统工具' }
 ]
