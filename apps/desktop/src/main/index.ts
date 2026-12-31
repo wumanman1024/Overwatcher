@@ -28,6 +28,8 @@ import { StockWatcherEngine } from './stock-watcher/watcher-engine'
 import { buildEastMoneyDetailUrl, type StockHoldingInput, type StockMarket, type StockWatcherSettings } from '@localforge/shared/stock-watcher'
 import { SystemTimersEngine } from './system-timers/timers-engine'
 import type { StandReminderSettings, StartShutdownTimerInput } from '@localforge/shared/system-timers'
+import { ScreenshotManager } from './screenshot/screenshot-manager'
+import type { ScreenshotSettings } from '@localforge/shared/screenshot'
 
 configureWindowsPowerShellEnvironment()
 installMainErrorLogging()
@@ -1052,9 +1054,65 @@ app.whenReady().then(() => {
     systemTimers.sendTestStandNotification()
   })
 
+  const focusScreenshotTool = (): void => {
+    openToolbox()
+    const sendFocus = () => {
+      if (toolboxWindow && !toolboxWindow.isDestroyed()) {
+        toolboxWindow.webContents.send('screenshot:focus-tool')
+      }
+    }
+    if (toolboxWindow?.webContents.isLoading()) {
+      toolboxWindow.webContents.once('did-finish-load', sendFocus)
+    } else {
+      sendFocus()
+    }
+  }
+
+  const screenshotManager = new ScreenshotManager({
+    getToolboxWindow: () => toolboxWindow,
+    onStateChange: (state) => {
+      if (toolboxWindow && !toolboxWindow.isDestroyed()) {
+        toolboxWindow.webContents.send('screenshot:state', state)
+      }
+      refreshTrayMenu()
+    }
+  })
+
+  ipcMain.handle('screenshot:get-state', () => screenshotManager.getState())
+  ipcMain.handle('screenshot:update-settings', (_event, patch: unknown) =>
+    screenshotManager.updateSettings((patch && typeof patch === 'object' ? patch : {}) as Partial<ScreenshotSettings>)
+  )
+  ipcMain.handle('screenshot:start', (_event, options?: unknown) => {
+    const fromToolbox = Boolean((options as { fromToolbox?: unknown } | undefined)?.fromToolbox)
+    return screenshotManager.startCapture({ fromToolbox })
+  })
+  ipcMain.handle('screenshot:get-display-data', (_event, displayId: unknown) => {
+    if (typeof displayId !== 'string' || !displayId) return null
+    return screenshotManager.getDisplayPayload(displayId) ?? null
+  })
+  ipcMain.on('screenshot:selection-started', (_event, displayId: unknown) => {
+    if (typeof displayId === 'string' && displayId) {
+      screenshotManager.notifyDisplaySelectionStarted(displayId)
+    }
+  })
+  ipcMain.handle('screenshot:copy', (_event, dataUrl: unknown) => {
+    if (typeof dataUrl !== 'string') throw new Error('截图数据无效')
+    return screenshotManager.completeCopy(dataUrl)
+  })
+  ipcMain.handle('screenshot:save', (_event, dataUrl: unknown) => {
+    if (typeof dataUrl !== 'string') throw new Error('截图数据无效')
+    return screenshotManager.completeSave(dataUrl)
+  })
+  ipcMain.on('screenshot:cancel', () => screenshotManager.cancelCapture())
+  ipcMain.handle('screenshot:copy-last', () => {
+    screenshotManager.copyLastCapture()
+  })
+  ipcMain.handle('screenshot:save-last', () => screenshotManager.saveLastCapture())
+
   app.on('before-quit', () => {
     stockWatcher.dispose()
     systemTimers.dispose()
+    screenshotManager.dispose()
   })
 
   tray = new Tray(nativeImage.createFromPath(trayIconPath()).resize({ width: 32, height: 32 }))
@@ -1078,7 +1136,12 @@ app.whenReady().then(() => {
         timerItems.push({ label: '暂停站立提醒', click: () => { systemTimers.pauseStandReminder() } })
       }
     }
+    const screenshotState = screenshotManager.getState()
+    const screenshotShortcutLabel = screenshotState.registeredShortcut ? ` (${screenshotState.registeredShortcut})` : ''
     tray?.setContextMenu(Menu.buildFromTemplate([
+      { label: `区域截屏${screenshotShortcutLabel}`, click: () => { void screenshotManager.startCapture({ fromToolbox: false }) } },
+      { label: '截屏设置', click: focusScreenshotTool },
+      { type: 'separator' },
       { label: '打开 LocalForge', click: openToolbox },
       { label: '打开监控中心', click: openPanel },
       { label: '打开趋势分析', click: openTrend },
@@ -1090,6 +1153,7 @@ app.whenReady().then(() => {
     ]))
   }
   refreshTrayMenu = updateTray
+  screenshotManager.initialize()
   tray.on('click', openToolbox)
   tray.on('double-click', openToolbox)
   updateTray()

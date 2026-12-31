@@ -18,6 +18,7 @@ export type ToolView =
   | 'image-crop'
   | 'background-remove'
   | 'screen-color'
+  | 'screenshot'
   | 'qrcode'
   | 'ip-check'
   | 'network-diagnosis'
@@ -72,6 +73,7 @@ export const PORTAL_TOOLS: PortalToolItem[] = [
   { id: 'image-crop', category: 'design', title: '图片裁剪', description: '按像素精确裁剪本地图片，并下载裁剪结果。', state: '设计工具', keywords: 'image crop cut resize' },
   { id: 'background-remove', category: 'design', title: '背景透明化', description: '根据四角颜色移除纯色或近似纯色背景。', state: '设计工具', keywords: 'background remove transparent cutout' },
   { id: 'screen-color', category: 'design', title: '屏幕取色', description: '从屏幕任意位置吸取颜色并复制 HEX 值。', state: '设计工具', keywords: 'eyedropper picker color screen' },
+  { id: 'screenshot', category: 'design', title: '快捷键截屏', description: '参考微信截图体验，支持全局热键框选、矩形/椭圆/箭头/画笔/马赛克/文字标注。', state: '设计工具', keywords: 'screenshot capture snip wechat f1 截图 截屏 标注 马赛克' },
   { id: 'qrcode', category: 'design', title: '二维码工具', description: '在本地生成二维码，并识别图片中的二维码内容。', state: '设计工具', keywords: 'qr qrcode barcode scan' },
   { id: 'ports', category: 'network', title: '端口与进程管理', description: '查看本机监听端口，并按需结束关联进程。', state: '网络工具', keywords: 'port pid process kill listen' },
   { id: 'ip-check', category: 'network', title: 'IP 与代理检测', description: '检测当前出口公网 IP，确认代理或 VPN 是否实际生效。', state: '网络工具', keywords: 'ip proxy vpn public' },

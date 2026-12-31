@@ -14,6 +14,11 @@ import type {
   SystemTimersState,
   SystemTimerToolName
 } from '@localforge/shared/system-timers'
+import type {
+  ScreenshotDisplayPayload,
+  ScreenshotSettings,
+  ScreenshotState
+} from '@localforge/shared/screenshot'
 
 declare global {
   type CleanupTarget = { id: string; path: string }
@@ -94,6 +99,21 @@ declare global {
       testStandNotification(): Promise<void>
       subscribe(callback: (state: SystemTimersState) => void): () => void
       onFocusTool(callback: (tool: SystemTimerToolName) => void): () => void
+    }
+    screenshotTools?: {
+      getState(): Promise<ScreenshotState>
+      updateSettings(patch: Partial<ScreenshotSettings>): Promise<ScreenshotState>
+      start(options?: { fromToolbox?: boolean }): Promise<void>
+      getDisplayData(displayId: string): Promise<ScreenshotDisplayPayload | null>
+      notifySelectionStarted(displayId: string): void
+      copy(dataUrl: string): Promise<ScreenshotState>
+      save(dataUrl: string): Promise<{ saved: boolean; filePath?: string }>
+      cancel(): void
+      copyLast(): Promise<void>
+      saveLast(): Promise<{ saved: boolean; filePath?: string }>
+      subscribe(callback: (state: ScreenshotState) => void): () => void
+      onClearSelection(callback: () => void): () => void
+      onFocusTool(callback: () => void): () => void
     }
   }
 }

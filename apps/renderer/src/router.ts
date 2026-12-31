@@ -15,6 +15,7 @@ import ImageTool from './tools/ImageTool.vue'
 import ImageCropTool from './tools/ImageCropTool.vue'
 import BackgroundRemoveTool from './tools/BackgroundRemoveTool.vue'
 import ScreenColorTool from './tools/ScreenColorTool.vue'
+import ScreenshotTool from './tools/ScreenshotTool.vue'
 import QrcodeTool from './tools/QrcodeTool.vue'
 import PortsTool from './tools/PortsTool.vue'
 import IpCheckTool from './tools/IpCheckTool.vue'
@@ -48,6 +49,7 @@ export const router = createRouter({
     { path: '/image-crop', name: 'image-crop', component: ImageCropTool },
     { path: '/background-remove', name: 'background-remove', component: BackgroundRemoveTool },
     { path: '/screen-color', name: 'screen-color', component: ScreenColorTool },
+    { path: '/screenshot', name: 'screenshot', component: ScreenshotTool },
     { path: '/qrcode', name: 'qrcode', component: QrcodeTool },
     { path: '/ports', name: 'ports', component: PortsTool },
     { path: '/ip-check', name: 'ip-check', component: IpCheckTool },

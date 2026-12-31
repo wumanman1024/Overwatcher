@@ -31,6 +31,10 @@
     "./system-timers": {
       "types": "./dist/system-timers.d.ts",
       "import": "./dist/system-timers.js"
+    },
+    "./screenshot": {
+      "types": "./dist/screenshot.d.ts",
+      "import": "./dist/screenshot.js"
     }
   },
   "scripts": { "build": "tsc -p tsconfig.build.json" },

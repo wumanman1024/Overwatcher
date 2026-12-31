@@ -174,3 +174,32 @@ contextBridge.exposeInMainWorld('systemTimers', {
     return () => ipcRenderer.removeListener('system-timers:focus-tool', listener)
   }
 })
+
+// 快捷键截屏：支持全局热键触发、多屏冻结选区与微信风格标注。
+contextBridge.exposeInMainWorld('screenshotTools', {
+  getState: () => ipcRenderer.invoke('screenshot:get-state'),
+  updateSettings: (patch: unknown) => ipcRenderer.invoke('screenshot:update-settings', patch),
+  start: (options?: { fromToolbox?: boolean }) => ipcRenderer.invoke('screenshot:start', options),
+  getDisplayData: (displayId: string) => ipcRenderer.invoke('screenshot:get-display-data', displayId),
+  notifySelectionStarted: (displayId: string) => ipcRenderer.send('screenshot:selection-started', displayId),
+  copy: (dataUrl: string) => ipcRenderer.invoke('screenshot:copy', dataUrl),
+  save: (dataUrl: string) => ipcRenderer.invoke('screenshot:save', dataUrl),
+  cancel: () => ipcRenderer.send('screenshot:cancel'),
+  copyLast: () => ipcRenderer.invoke('screenshot:copy-last'),
+  saveLast: () => ipcRenderer.invoke('screenshot:save-last'),
+  subscribe: (callback: (state: unknown) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, state: unknown) => callback(state)
+    ipcRenderer.on('screenshot:state', listener)
+    return () => ipcRenderer.removeListener('screenshot:state', listener)
+  },
+  onClearSelection: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('screenshot:clear-selection', listener)
+    return () => ipcRenderer.removeListener('screenshot:clear-selection', listener)
+  },
+  onFocusTool: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('screenshot:focus-tool', listener)
+    return () => ipcRenderer.removeListener('screenshot:focus-tool', listener)
+  }
+})

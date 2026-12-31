@@ -22,6 +22,7 @@ const orbMetrics = [
 let unsubscribe: (() => void) | undefined
 // let unsubscribeWatcherFocus: (() => void) | undefined
 let unsubscribeTimerFocus: (() => void) | undefined
+let unsubscribeScreenshotFocus: (() => void) | undefined
 const isPanelSurface = new URLSearchParams(location.search).get('surface') === 'panel'
 const isToolboxSurface = new URLSearchParams(location.search).get('surface') === 'toolbox'
 const isExpanded = ref(isPanelSurface)
@@ -47,6 +48,9 @@ onMounted(async () => {
     unsubscribeTimerFocus = window.systemTimers?.onFocusTool((tool) => {
       void router.push({ name: tool })
     })
+    unsubscribeScreenshotFocus = window.screenshotTools?.onFocusTool(() => {
+      void router.push({ name: 'screenshot' })
+    })
   }
   try {
     if (window.hardwareMonitor?.getSnapshot) {
@@ -66,6 +70,7 @@ onUnmounted(() => {
   unsubscribe?.()
   // unsubscribeWatcherFocus?.()
   unsubscribeTimerFocus?.()
+  unsubscribeScreenshotFocus?.()
   if (rotationInterval) clearInterval(rotationInterval)
 })
 const startDrag = (event: PointerEvent) => { if (isPanelSurface && !(event.target as HTMLElement).closest('.panel-header')) return; drag = { x: event.screenX, y: event.screenY, screenX: window.screenX, screenY: window.screenY }; (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId) }
